@@ -1,0 +1,100 @@
+import type {
+  CutSettings,
+  DeleteReason,
+  ExportFormat,
+  ExportResponse,
+  ProjectData,
+  ProjectSummary,
+} from "../types/editor";
+
+async function handleResponse<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`;
+    try {
+      const body = await res.json();
+      detail = body.detail || detail;
+    } catch {
+      // ignore
+    }
+    throw new Error(detail);
+  }
+  return res.json() as Promise<T>;
+}
+
+export async function listProjects(): Promise<ProjectSummary[]> {
+  const res = await fetch("/api/projects");
+  return handleResponse<ProjectSummary[]>(res);
+}
+
+export async function getProject(projectId: string): Promise<ProjectData> {
+  const res = await fetch(`/api/projects/${projectId}`);
+  return handleResponse<ProjectData>(res);
+}
+
+export async function createDemoProject(): Promise<ProjectData> {
+  const res = await fetch("/api/projects/demo", { method: "POST" });
+  return handleResponse<ProjectData>(res);
+}
+
+export async function uploadVideoProject(
+  file: File,
+  language = "auto",
+  modelSize = "small"
+): Promise<ProjectData> {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("language", language);
+  form.append("model_size", modelSize);
+  const res = await fetch("/api/projects/upload", {
+    method: "POST",
+    body: form,
+  });
+  return handleResponse<ProjectData>(res);
+}
+
+export async function deleteProject(projectId: string): Promise<void> {
+  const res = await fetch(`/api/projects/${projectId}`, { method: "DELETE" });
+  await handleResponse<{ deleted: boolean }>(res);
+}
+
+export async function reanalyzeProject(
+  projectId: string,
+  settings: CutSettings
+): Promise<ProjectData> {
+  const res = await fetch(`/api/projects/${projectId}/analyze`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ settings }),
+  });
+  return handleResponse<ProjectData>(res);
+}
+
+export async function updateTokens(
+  projectId: string,
+  updates: Array<{ id: string; deleted: boolean; delete_reason?: DeleteReason | null }>
+): Promise<ProjectData> {
+  const res = await fetch(`/api/projects/${projectId}/tokens`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ updates }),
+  });
+  return handleResponse<ProjectData>(res);
+}
+
+export async function exportProjectFile(
+  projectId: string,
+  format: ExportFormat,
+  crossfadeMs = 20,
+  videoCrf = 20
+): Promise<ExportResponse> {
+  const res = await fetch(`/api/projects/${projectId}/export`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      format,
+      crossfade_ms: crossfadeMs,
+      video_crf: videoCrf,
+    }),
+  });
+  return handleResponse<ExportResponse>(res);
+}

@@ -1,0 +1,1 @@
+"""CutScript backend application package."""
