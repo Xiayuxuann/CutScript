@@ -78,8 +78,8 @@ export function WaveformTimeline({
   };
 
   return (
-    <div className="h-24 border-t border-zinc-800/80 bg-zinc-950 px-4 py-2.5 flex flex-col shrink-0">
-      <div className="flex items-center justify-between text-[11px] text-zinc-500 mb-1.5">
+    <div className="h-24 overflow-hidden border-t border-zinc-800/80 bg-zinc-950 px-4 py-2.5 flex flex-col shrink-0">
+      <div className="flex items-center justify-between text-[11px] text-zinc-500 mb-1.5 shrink-0">
         <div className="flex items-center gap-3">
           <span className="font-medium text-zinc-300">波形时间轴</span>
           <span className="inline-flex items-center gap-1">
@@ -94,11 +94,13 @@ export function WaveformTimeline({
         <span className="font-mono">{formatTime(currentTime)}</span>
       </div>
 
-      <canvas
-        ref={canvasRef}
-        onClick={handleClick}
-        className="w-full flex-1 rounded-lg border border-zinc-800/90 cursor-pointer"
-      />
+      <div className="relative w-full flex-1 min-h-0 overflow-hidden rounded-lg border border-zinc-800/90">
+        <canvas
+          ref={canvasRef}
+          onClick={handleClick}
+          className="absolute inset-0 w-full h-full block cursor-pointer"
+        />
+      </div>
     </div>
   );
 }

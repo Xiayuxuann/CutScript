@@ -13,6 +13,10 @@ Auto-remove silences, filler words, and aborted bad takes (NG retakes), preview 
 
 [**English**](#why-cutscript) · [**中文简介**](#-中文简介) · [**Quick Start**](#-quick-start) · [**Roadmap**](#-roadmap)
 
+<br />
+
+<img src="docs/assets/cutscript-studio-preview.png" alt="CutScript Studio Editor Preview" width="100%" />
+
 </div>
 
 ---

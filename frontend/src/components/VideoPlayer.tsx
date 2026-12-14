@@ -138,7 +138,7 @@ export function VideoPlayer({
     !keepSegments.some((seg) => currentTime >= seg.start && currentTime <= seg.end);
 
   return (
-    <div className="w-full lg:w-[440px] xl:w-[500px] border-l border-zinc-800/80 bg-zinc-950 flex flex-col shrink-0">
+    <div className="w-[340px] md:w-[400px] lg:w-[440px] xl:w-[500px] border-l border-zinc-800/80 bg-zinc-950 flex flex-col shrink-0">
       <div className="px-4 py-3 border-b border-zinc-800/80 flex items-center justify-between text-xs">
         <span className="font-semibold text-zinc-200">实时跳切预览</span>
 
