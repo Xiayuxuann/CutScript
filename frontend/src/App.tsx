@@ -236,7 +236,7 @@ export default function App() {
   }
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col bg-zinc-950 text-zinc-100">
+    <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#111214] text-[#ECECEE]">
       <Header
         project={activeProject}
         canUndo={undoStack.length > 0}
@@ -268,7 +268,7 @@ export default function App() {
 
         <VideoPlayer
           mediaUrl={activeProject.media_url}
-          duration={activeProject.media_info.duration}
+          mediaInfo={activeProject.media_info}
           keepSegments={activeProject.keep_segments}
           tokens={activeProject.tokens}
           currentTime={currentTime}

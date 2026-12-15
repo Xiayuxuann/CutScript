@@ -1,6 +1,27 @@
 @import "tailwindcss";
 
 @layer base {
+  :root {
+    --studio-bg: #111214;
+    --studio-panel: #16171a;
+    --studio-elevated: #1c1e22;
+    --studio-border: rgba(255, 255, 255, 0.075);
+    --studio-accent: #e85d2a;
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "PingFang SC",
+      "Microsoft YaHei UI", sans-serif;
+    background-color: var(--studio-bg);
+    color: #ececee;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Subtle precision scrollbars (NLE style) */
   ::-webkit-scrollbar {
     width: 6px;
     height: 6px;
@@ -9,10 +30,48 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: #27272a;
+    background: rgba(255, 255, 255, 0.12);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #3f3f46;
+    background: rgba(255, 255, 255, 0.22);
   }
+}
+
+/* Custom precision NLE hairline range slider (no chunky browser chrome) */
+input[type="range"].studio-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.1);
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].studio-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #f4f4f5;
+  border: 2px solid #16171a;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+
+input[type="range"].studio-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.15);
+  background: #ffffff;
+}
+
+input[type="range"].studio-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #f4f4f5;
+  border: 2px solid #16171a;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
 }

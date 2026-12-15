@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  FastForward,
   Pause,
   Play,
   SkipBack,
@@ -11,12 +10,13 @@ import {
 import {
   formatTime,
   type KeepSegment,
+  type MediaInfo,
   type TranscriptToken,
 } from "../types/editor";
 
 interface VideoPlayerProps {
   mediaUrl: string;
-  duration: number;
+  mediaInfo: MediaInfo;
   keepSegments: KeepSegment[];
   tokens: TranscriptToken[];
   currentTime: number;
@@ -26,7 +26,7 @@ interface VideoPlayerProps {
 
 export function VideoPlayer({
   mediaUrl,
-  duration,
+  mediaInfo,
   keepSegments,
   tokens,
   currentTime,
@@ -39,7 +39,8 @@ export function VideoPlayer({
   const [muted, setMuted] = useState(false);
   const [speed, setSpeed] = useState(1);
 
-  // External seek requests (from clicking a transcript word or waveform)
+  const duration = mediaInfo.duration;
+
   useEffect(() => {
     if (seekTarget && videoRef.current) {
       videoRef.current.currentTime = seekTarget.time;
@@ -47,7 +48,6 @@ export function VideoPlayer({
     }
   }, [seekTarget, onTimeUpdate]);
 
-  // Apply playback speed & mute
   useEffect(() => {
     if (videoRef.current) {
       videoRef.current.playbackRate = speed;
@@ -55,14 +55,49 @@ export function VideoPlayer({
     }
   }, [speed, muted]);
 
-  // Real-time Virtual EDL Skip-Cut playback engine!
+  const togglePlay = useCallback(() => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    if (vid.paused) {
+      if (skipCuts && keepSegments.length > 0) {
+        const t = vid.currentTime;
+        const inKeep = keepSegments.some((seg) => t >= seg.start && t <= seg.end);
+        if (!inKeep) {
+          const nextSeg = keepSegments.find((seg) => seg.start > t) ?? keepSegments[0];
+          vid.currentTime = nextSeg.start;
+        }
+      }
+      vid.play().catch(() => {});
+      setPlaying(true);
+    } else {
+      vid.pause();
+      setPlaying(false);
+    }
+  }, [keepSegments, skipCuts]);
+
+  // Global Spacebar play/pause when not typing in an input
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        togglePlay();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [togglePlay]);
+
   const handleTimeUpdate = () => {
     const vid = videoRef.current;
     if (!vid) return;
     const t = vid.currentTime;
 
     if (skipCuts && !vid.paused && keepSegments.length > 0) {
-      const inKeep = keepSegments.some((seg) => t >= seg.start - 0.03 && t <= seg.end + 0.02);
+      const inKeep = keepSegments.some(
+        (seg) => t >= seg.start - 0.03 && t <= seg.end + 0.02
+      );
       if (!inKeep) {
         const nextSeg = keepSegments.find((seg) => seg.start > t);
         if (nextSeg) {
@@ -83,27 +118,6 @@ export function VideoPlayer({
     onTimeUpdate(t);
   };
 
-  const togglePlay = () => {
-    const vid = videoRef.current;
-    if (!vid) return;
-    if (vid.paused) {
-      // If starting from a cut region in skipCuts mode, jump to next keep segment
-      if (skipCuts && keepSegments.length > 0) {
-        const t = vid.currentTime;
-        const inKeep = keepSegments.some((seg) => t >= seg.start && t <= seg.end);
-        if (!inKeep) {
-          const nextSeg = keepSegments.find((seg) => seg.start > t) ?? keepSegments[0];
-          vid.currentTime = nextSeg.start;
-        }
-      }
-      vid.play().catch(() => {});
-      setPlaying(true);
-    } else {
-      vid.pause();
-      setPlaying(false);
-    }
-  };
-
   const jumpRelative = (delta: number) => {
     const vid = videoRef.current;
     if (!vid) return;
@@ -112,7 +126,6 @@ export function VideoPlayer({
     onTimeUpdate(next);
   };
 
-  // Live active subtitle text at current playhead
   const activeSubtitle = (() => {
     const active = tokens.find(
       (tok) =>
@@ -138,27 +151,37 @@ export function VideoPlayer({
     !keepSegments.some((seg) => currentTime >= seg.start && currentTime <= seg.end);
 
   return (
-    <div className="w-[340px] md:w-[400px] lg:w-[440px] xl:w-[500px] border-l border-zinc-800/80 bg-zinc-950 flex flex-col shrink-0">
-      <div className="px-4 py-3 border-b border-zinc-800/80 flex items-center justify-between text-xs">
-        <span className="font-semibold text-zinc-200">实时跳切预览</span>
+    <div className="w-[340px] md:w-[400px] lg:w-[440px] xl:w-[500px] border-l border-white/[0.075] bg-[#16171A] flex flex-col shrink-0 select-none">
+      {/* Monitor Toolbar */}
+      <div className="h-10 px-4 border-b border-white/[0.075] flex items-center justify-between text-[11px]">
+        <div className="flex items-center gap-2 text-zinc-400">
+          <span className="font-semibold text-zinc-200">监看窗口</span>
+          <span className="font-mono text-zinc-500">
+            {mediaInfo.width}×{mediaInfo.height} · {Math.round(mediaInfo.fps)}fps
+          </span>
+        </div>
 
         <button
           onClick={() => setSkipCuts((v) => !v)}
-          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium border transition cursor-pointer ${
             skipCuts
-              ? "bg-emerald-500/15 border-emerald-500/35 text-emerald-300"
-              : "bg-zinc-900 border-zinc-700 text-zinc-400"
+              ? "bg-[#E85D2A]/12 border-[#E85D2A]/40 text-[#F3845B]"
+              : "bg-[#111214] border-white/[0.08] text-zinc-400 hover:text-zinc-200"
           }`}
-          title="开启后播放自动跳过所有被删除的静音/口癖/NG片段"
+          title="开启后播放自动跳过所有被删减的静音/口癖/NG片段"
         >
-          <FastForward className="w-3 h-3" />
-          自动跳过废片：{skipCuts ? "开" : "关"}
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${
+              skipCuts ? "bg-[#E85D2A]" : "bg-zinc-600"
+            }`}
+          />
+          跳切预览
         </button>
       </div>
 
-      {/* Video Stage */}
-      <div className="p-4 flex-1 flex flex-col justify-center">
-        <div className="relative rounded-xl overflow-hidden bg-black border border-zinc-800 aspect-video shadow-2xl">
+      {/* Reference Monitor Stage */}
+      <div className="flex-1 bg-[#0B0C0E] p-4 flex flex-col justify-center">
+        <div className="relative rounded-lg overflow-hidden bg-black border border-white/[0.08] aspect-video">
           <video
             ref={videoRef}
             src={mediaUrl}
@@ -170,85 +193,84 @@ export function VideoPlayer({
             className="w-full h-full object-contain cursor-pointer"
           />
 
-          {/* Status overlay badge */}
           {isInDeletedRegion && (
-            <div className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-rose-600/90 text-white text-[11px] font-medium backdrop-blur">
-              已标删片段（导出时移除）
+            <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#E85D2A] text-white text-[10px] font-mono font-semibold tracking-wide">
+              SKIPPED CUT
             </div>
           )}
 
-          {/* Live burnt-in preview caption */}
           {activeSubtitle && (
             <div className="absolute bottom-3 inset-x-4 flex justify-center pointer-events-none">
-              <div className="px-3 py-1.5 rounded-lg bg-black/75 backdrop-blur text-white text-xs md:text-sm font-medium text-center shadow-lg max-w-full">
+              <div className="px-3 py-1 rounded bg-black/78 text-[#F5F5F4] text-xs md:text-[13px] leading-snug font-medium text-center max-w-full">
                 {activeSubtitle}
               </div>
             </div>
           )}
         </div>
+      </div>
 
-        {/* Transport Controls */}
-        <div className="mt-4 flex items-center justify-between gap-2 px-1">
-          <div className="font-mono text-xs text-zinc-400">
-            <span className="text-zinc-100">{formatTime(currentTime)}</span>
-            <span className="mx-1 text-zinc-600">/</span>
-            <span>{formatTime(duration)}</span>
-          </div>
+      {/* Tactile NLE Transport Deck */}
+      <div className="px-4 py-3 border-t border-white/[0.075] bg-[#16171A] flex items-center justify-between gap-2">
+        <div className="font-mono tabular-nums text-xs">
+          <span className="text-zinc-100 font-medium">{formatTime(currentTime)}</span>
+          <span className="mx-1.5 text-zinc-600">/</span>
+          <span className="text-zinc-500">{formatTime(duration)}</span>
+        </div>
 
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => jumpRelative(-3)}
-              className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition cursor-pointer"
-              title="后退 3 秒"
-            >
-              <SkipBack className="w-4 h-4" />
-            </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => jumpRelative(-3)}
+            className="h-8 w-8 rounded-md flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+            title="后退 3 秒"
+          >
+            <SkipBack className="w-4 h-4" />
+          </button>
 
-            <button
-              onClick={togglePlay}
-              className="w-10 h-10 rounded-full bg-violet-600 hover:bg-violet-500 text-white flex items-center justify-center shadow-lg shadow-violet-600/30 transition cursor-pointer"
-              title="播放 / 暂停"
-            >
-              {playing ? (
-                <Pause className="w-4 h-4" />
-              ) : (
-                <Play className="w-4 h-4 ml-0.5" />
-              )}
-            </button>
+          <button
+            onClick={togglePlay}
+            className="h-8 w-10 rounded-md bg-[#F4F4F5] hover:bg-white text-[#111214] flex items-center justify-center transition cursor-pointer"
+            title="播放 / 暂停 (Space)"
+          >
+            {playing ? (
+              <Pause className="w-4 h-4 fill-current" />
+            ) : (
+              <Play className="w-4 h-4 fill-current ml-0.5" />
+            )}
+          </button>
 
-            <button
-              onClick={() => jumpRelative(3)}
-              className="p-2 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition cursor-pointer"
-              title="前进 3 秒"
-            >
-              <SkipForward className="w-4 h-4" />
-            </button>
-          </div>
+          <button
+            onClick={() => jumpRelative(3)}
+            className="h-8 w-8 rounded-md flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+            title="前进 3 秒"
+          >
+            <SkipForward className="w-4 h-4" />
+          </button>
+        </div>
 
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => {
-                const speeds = [1, 1.25, 1.5, 2];
-                const idx = speeds.indexOf(speed);
-                setSpeed(speeds[(idx + 1) % speeds.length]);
-              }}
-              className="px-2 py-1 rounded-md bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-zinc-300 hover:text-white cursor-pointer"
-              title="切换倍速"
-            >
-              {speed}x
-            </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => {
+              const speeds = [1, 1.25, 1.5, 2];
+              const idx = speeds.indexOf(speed);
+              setSpeed(speeds[(idx + 1) % speeds.length]);
+            }}
+            className="h-7 px-2 rounded bg-[#111214] border border-white/[0.08] text-[11px] font-mono tabular-nums text-zinc-300 hover:text-white cursor-pointer"
+            title="倍速切换"
+          >
+            {speed.toFixed(speed % 1 === 0 ? 1 : 2)}x
+          </button>
 
-            <button
-              onClick={() => setMuted((m) => !m)}
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition cursor-pointer"
-            >
-              {muted ? (
-                <VolumeX className="w-4 h-4 text-rose-400" />
-              ) : (
-                <Volume2 className="w-4 h-4" />
-              )}
-            </button>
-          </div>
+          <button
+            onClick={() => setMuted((m) => !m)}
+            className="h-7 w-7 rounded flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition cursor-pointer"
+            title={muted ? "取消静音" : "静音"}
+          >
+            {muted ? (
+              <VolumeX className="w-3.5 h-3.5 text-[#E85D2A]" />
+            ) : (
+              <Volume2 className="w-3.5 h-3.5" />
+            )}
+          </button>
         </div>
       </div>
     </div>

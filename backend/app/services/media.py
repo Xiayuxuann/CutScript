@@ -353,12 +353,52 @@ def generate_demo_video(output_path: Path, speech_windows: list[tuple[float, flo
         wf.writeframes(pcm.tobytes())
 
     try:
-        # Use FFmpeg testsrc2 + geq-free crisp studio gradient & moving bars (fast & portable without font path issues)
-        vf = (
-            "testsrc2=size=1280x720:rate=30:duration={dur},"
-            "eq=brightness=-0.12:saturation=0.75:contrast=1.08"
-        ).format(dur=duration)
-        _run_subprocess(
+        # Render a sleek minimalist studio camera/podcast monitor video (640x360 upscaled cleanly,
+        # fast numpy generation -> pipe raw RGB24 to FFmpeg, zero garish test bars!).
+        w, h, fps = 640, 360, 24
+        n_frames = int(math.ceil(duration * fps))
+
+        # Precompute subtle dark studio vignette background
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        cx, cy = w * 0.5, h * 0.46
+        dist = np.sqrt(((xx - cx) / (w * 0.65)) ** 2 + ((yy - cy) / (h * 0.65)) ** 2)
+        vig = np.clip(1.0 - dist * 0.52, 0.38, 1.0)
+        base_frame = np.zeros((h, w, 3), dtype=np.uint8)
+        base_frame[:, :, 0] = np.clip(22 * vig, 0, 255).astype(np.uint8)
+        base_frame[:, :, 1] = np.clip(24 * vig, 0, 255).astype(np.uint8)
+        base_frame[:, :, 2] = np.clip(28 * vig, 0, 255).astype(np.uint8)
+
+        # Draw crisp studio camera viewfinder corner brackets (subtle muted slate)
+        bracket_color = np.array([72, 78, 88], dtype=np.uint8)
+        m, blen = 22, 18
+        base_frame[m : m + 2, m : m + blen] = bracket_color
+        base_frame[m : m + blen, m : m + 2] = bracket_color
+        base_frame[m : m + 2, w - m - blen : w - m] = bracket_color
+        base_frame[m : m + blen, w - m - 2 : w - m] = bracket_color
+        base_frame[h - m - 2 : h - m, m : m + blen] = bracket_color
+        base_frame[h - m - blen : h - m, m : m + 2] = bracket_color
+        base_frame[h - m - 2 : h - m, w - m - blen : w - m] = bracket_color
+        base_frame[h - m - blen : h - m, w - m - 2 : w - m] = bracket_color
+
+        # Subtle center desk horizon line
+        base_frame[int(h * 0.72), 40 : w - 40] = np.array([38, 41, 48], dtype=np.uint8)
+
+        # Precompute circular mask for subtle speaking studio ring & REC tally dot
+        ring_dist = np.sqrt((xx - cx) ** 2 + (yy - (h * 0.44)) ** 2)
+        rec_mask = ((xx - 44) ** 2 + (yy - 40) ** 2) <= 25
+
+        # Precompute per-frame audio RMS for voice-reactive equalizer bars
+        spf = max(1, sr // fps)
+        frame_levels = np.zeros(n_frames, dtype=np.float32)
+        for fi in range(n_frames):
+            s0 = fi * spf
+            s1 = min(audio.size, s0 + spf)
+            if s1 > s0:
+                frame_levels[fi] = float(np.sqrt(np.mean(audio[s0:s1] ** 2)))
+        max_lvl = float(np.max(frame_levels)) or 1.0
+        frame_levels = np.clip(frame_levels / max_lvl, 0.0, 1.0)
+
+        proc = subprocess.Popen(
             [
                 ffmpeg,
                 "-y",
@@ -366,17 +406,27 @@ def generate_demo_video(output_path: Path, speech_windows: list[tuple[float, flo
                 "-loglevel",
                 "error",
                 "-f",
-                "lavfi",
+                "rawvideo",
+                "-vcodec",
+                "rawvideo",
+                "-pix_fmt",
+                "rgb24",
+                "-s",
+                f"{w}x{h}",
+                "-r",
+                str(fps),
                 "-i",
-                vf,
+                "-",
                 "-i",
                 str(tmp_wav),
+                "-vf",
+                "scale=1280:720:flags=bicubic",
                 "-c:v",
                 "libx264",
                 "-preset",
                 "ultrafast",
                 "-crf",
-                "26",
+                "23",
                 "-pix_fmt",
                 "yuv420p",
                 "-c:a",
@@ -388,8 +438,65 @@ def generate_demo_video(output_path: Path, speech_windows: list[tuple[float, flo
                 "+faststart",
                 str(output_path),
             ],
-            check=True,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
         )
+        assert proc.stdin is not None
+
+        n_bars = 25
+        bar_w = 6
+        bar_gap = 6
+        total_bw = n_bars * bar_w + (n_bars - 1) * bar_gap
+        start_x = (w - total_bw) // 2
+        center_y = int(h * 0.44)
+
+        for fi in range(n_frames):
+            frame = base_frame.copy()
+            lvl = float(frame_levels[fi])
+            is_speaking = lvl > 0.14
+
+            # Subtle pulsing studio halo when speaking
+            halo_r = 56.0 + lvl * 28.0
+            halo_band = (ring_dist >= halo_r - 1.6) & (ring_dist <= halo_r + 1.6)
+            if is_speaking:
+                frame[halo_band] = np.array([235, 94, 48], dtype=np.uint8)
+            else:
+                frame[halo_band] = np.array([50, 54, 62], dtype=np.uint8)
+
+            # REC tally dot (blinks calmly every second)
+            if (fi // (fps // 2)) % 2 == 0:
+                frame[rec_mask] = np.array([232, 74, 52], dtype=np.uint8)
+            else:
+                frame[rec_mask] = np.array([92, 36, 30], dtype=np.uint8)
+
+            # Voice-reactive minimalist equalizer bars in center stage
+            for bi in range(n_bars):
+                norm_pos = abs(bi - (n_bars - 1) / 2.0) / ((n_bars - 1) / 2.0)
+                shape = max(0.18, 1.0 - norm_pos * 0.78)
+                wave_mod = 0.68 + 0.32 * math.sin(fi * 0.45 + bi * 0.65)
+                bh = int(4 + (lvl * 48.0 * shape * wave_mod))
+                bx0 = start_x + bi * (bar_w + bar_gap)
+                bx1 = bx0 + bar_w
+                by0 = max(40, center_y - bh)
+                by1 = min(h - 60, center_y + bh)
+                if is_speaking:
+                    frame[by0:by1, bx0:bx1] = np.array([242, 240, 236], dtype=np.uint8)
+                else:
+                    frame[by0:by1, bx0:bx1] = np.array([62, 66, 74], dtype=np.uint8)
+
+            # Bottom subtle progress hairline inside video frame
+            prog_w = int((w - 80) * (fi / max(1, n_frames - 1)))
+            frame[h - 32 : h - 30, 40 : w - 40] = np.array([42, 45, 52], dtype=np.uint8)
+            if prog_w > 0:
+                frame[h - 32 : h - 30, 40 : 40 + prog_w] = np.array([235, 94, 48], dtype=np.uint8)
+
+            proc.stdin.write(frame.tobytes())
+
+        proc.stdin.close()
+        _, err = proc.communicate()
+        if proc.returncode != 0:
+            raise RuntimeError(f"FFmpeg demo generation failed: {err.decode('utf-8', 'replace')}")
     finally:
         if tmp_wav.exists():
             tmp_wav.unlink(missing_ok=True)

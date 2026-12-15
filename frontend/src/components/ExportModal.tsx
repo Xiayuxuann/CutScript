@@ -1,14 +1,5 @@
 import { useState } from "react";
-import {
-  CheckCircle2,
-  Clapperboard,
-  Download,
-  FileCode2,
-  FileText,
-  Film,
-  Loader2,
-  X,
-} from "lucide-react";
+import { Check, Download, Loader2, X } from "lucide-react";
 import {
   formatTime,
   type ExportFormat,
@@ -24,45 +15,39 @@ interface ExportModalProps {
 
 const FORMAT_OPTIONS: Array<{
   id: ExportFormat;
+  ext: string;
   title: string;
-  badge: string;
   desc: string;
-  icon: typeof Film;
 }> = [
   {
     id: "mp4",
-    title: "成片视频 (MP4)",
-    badge: "直接发布",
-    desc: "FFmpeg 拼接保留片段，自动添加防爆音音频淡入淡出。",
-    icon: Film,
+    ext: ".MP4",
+    title: "渲染成片视频",
+    desc: "FFmpeg 拼接保留片段，接缝自动加入防爆音淡入淡出。",
   },
   {
     id: "fcpxml",
-    title: "DaVinci / Final Cut Pro (FCPXML 1.10)",
-    badge: "无损精剪推荐",
-    desc: "保留原画质时间轴与所有剪辑点，导入达芬奇/FCP 直接二次精剪。",
-    icon: Clapperboard,
+    ext: ".FCPXML",
+    title: "DaVinci Resolve / Final Cut Pro",
+    desc: "无损时间轴工程（v1.10），保留原片画质与全部剪辑点。",
   },
   {
     id: "edl",
-    title: "Premiere Pro (CMX 3600 EDL)",
-    badge: "通用 NLE",
-    desc: "标准非编时间码剪辑表，支持 Premiere / Avid 等专业软件。",
-    icon: FileCode2,
+    ext: ".EDL",
+    title: "Adobe Premiere Pro (CMX 3600)",
+    desc: "标准非编时间码剪辑表，支持 Premiere / Avid。",
   },
   {
     id: "jianying",
-    title: "剪映 / CapCut 草稿工程 (JSON)",
-    badge: "国内剪辑",
-    desc: "生成微秒级时间轴草稿蓝图，方便对接剪映工作流。",
-    icon: Clapperboard,
+    ext: ".JSON",
+    title: "剪映 / CapCut 草稿蓝图",
+    desc: "微秒级剪辑轨道数据，方便衔接国内剪映工作流。",
   },
   {
     id: "srt",
-    title: "重映射同步字幕 (SRT)",
-    badge: "自动对齐",
-    desc: "时间戳自动按删减后的新时间轴重新映射，直接挂载成片。",
-    icon: FileText,
+    ext: ".SRT",
+    title: "同步重映射字幕",
+    desc: "按删减后的精剪时间轴自动重排字幕时间戳。",
   },
 ];
 
@@ -89,35 +74,28 @@ export function ExportModal({ project, onClose }: ExportModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-xl rounded-2xl bg-zinc-950 border border-zinc-800 shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-[2px] flex items-center justify-center p-4">
+      <div className="w-full max-w-lg rounded-xl bg-[#16171A] border border-white/[0.1] shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-zinc-800 flex items-center justify-between">
+        <div className="px-5 py-3.5 border-b border-white/[0.075] flex items-center justify-between">
           <div>
-            <h2 className="text-base font-semibold text-zinc-100">
-              导出精剪成果
-            </h2>
-            <p className="text-xs text-zinc-500 mt-0.5">
-              保留 {project.keep_segments.length} 个片段 · 输出时长{" "}
-              <span className="text-emerald-400 font-medium">
-                {formatTime(project.stats.kept_duration)}
-              </span>
-              （已为你节省 {formatTime(project.stats.saved_duration)}）
+            <h2 className="text-sm font-semibold text-zinc-100">导出工程与成片</h2>
+            <p className="text-[11px] font-mono tabular-nums text-zinc-500 mt-0.5">
+              {project.keep_segments.length} CLIPS · OUT {formatTime(project.stats.kept_duration)} · SAVED {formatTime(project.stats.saved_duration)}
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer"
+            className="h-7 w-7 rounded-md flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
-          <div className="space-y-2">
+        <div className="p-4 space-y-3 max-h-[75vh] overflow-y-auto">
+          <div className="divide-y divide-white/[0.06] rounded-lg border border-white/[0.08] bg-[#111214] overflow-hidden">
             {FORMAT_OPTIONS.map((opt) => {
-              const Icon = opt.icon;
               const active = selected === opt.id;
               return (
                 <button
@@ -126,44 +104,41 @@ export function ExportModal({ project, onClose }: ExportModalProps) {
                     setSelected(opt.id);
                     setResult(null);
                   }}
-                  className={`w-full text-left p-3.5 rounded-xl border transition flex items-start gap-3 cursor-pointer ${
-                    active
-                      ? "bg-violet-500/10 border-violet-500/60"
-                      : "bg-zinc-900/50 border-zinc-800 hover:border-zinc-700"
+                  className={`w-full text-left px-3.5 py-3 flex items-center gap-3.5 transition cursor-pointer ${
+                    active ? "bg-white/[0.055]" : "hover:bg-white/[0.025]"
                   }`}
                 >
-                  <div
-                    className={`p-2 rounded-lg shrink-0 ${
+                  <span
+                    className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
                       active
-                        ? "bg-violet-500/20 text-violet-300"
-                        : "bg-zinc-800 text-zinc-400"
+                        ? "border-[#E85D2A] bg-[#E85D2A]"
+                        : "border-white/25 bg-transparent"
                     }`}
                   >
-                    <Icon className="w-4 h-4" />
-                  </div>
+                    {active && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                  </span>
+
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-zinc-100">
-                        {opt.title}
-                      </span>
-                      <span className="px-1.5 py-0.5 rounded text-[10px] bg-zinc-800 text-zinc-300">
-                        {opt.badge}
-                      </span>
+                    <div className="text-[13px] font-medium text-zinc-100">
+                      {opt.title}
                     </div>
-                    <p className="text-xs text-zinc-400 mt-1">{opt.desc}</p>
+                    <p className="text-[11px] text-zinc-500 mt-0.5">{opt.desc}</p>
                   </div>
+
+                  <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/[0.05] border border-white/[0.07] text-zinc-400 shrink-0">
+                    {opt.ext}
+                  </span>
                 </button>
               );
             })}
           </div>
 
-          {/* MP4 Advanced Settings */}
           {selected === "mp4" && (
-            <div className="grid grid-cols-2 gap-4 p-3.5 rounded-xl bg-zinc-900/60 border border-zinc-800 text-xs">
-              <div>
-                <div className="flex justify-between text-zinc-400 mb-1">
-                  <span>接缝音频淡化 (防爆音)</span>
-                  <span className="text-zinc-200 font-mono">{crossfadeMs}ms</span>
+            <div className="grid grid-cols-2 gap-4 p-3.5 rounded-lg bg-[#111214] border border-white/[0.07] text-[11px]">
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-zinc-400">
+                  <span>接缝音频淡化</span>
+                  <span className="font-mono tabular-nums text-zinc-200">{crossfadeMs}ms</span>
                 </div>
                 <input
                   type="range"
@@ -172,14 +147,14 @@ export function ExportModal({ project, onClose }: ExportModalProps) {
                   step={5}
                   value={crossfadeMs}
                   onChange={(e) => setCrossfadeMs(Number(e.target.value))}
-                  className="w-full accent-violet-500 cursor-pointer"
+                  className="studio-slider"
                 />
               </div>
 
-              <div>
-                <div className="flex justify-between text-zinc-400 mb-1">
-                  <span>画质 CRF（越小越清晰）</span>
-                  <span className="text-zinc-200 font-mono">{videoCrf}</span>
+              <div className="space-y-1.5">
+                <div className="flex justify-between text-zinc-400">
+                  <span>编码质量 (CRF)</span>
+                  <span className="font-mono tabular-nums text-zinc-200">{videoCrf}</span>
                 </div>
                 <input
                   type="range"
@@ -188,53 +163,53 @@ export function ExportModal({ project, onClose }: ExportModalProps) {
                   step={1}
                   value={videoCrf}
                   onChange={(e) => setVideoCrf(Number(e.target.value))}
-                  className="w-full accent-violet-500 cursor-pointer"
+                  className="studio-slider"
                 />
               </div>
             </div>
           )}
 
           {error && (
-            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">
+            <div className="px-3.5 py-2.5 rounded-lg bg-red-500/10 border border-red-500/25 text-xs text-red-300">
               {error}
             </div>
           )}
 
           {result && (
-            <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-3">
+            <div className="px-3.5 py-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-xs text-emerald-300 min-w-0">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span className="truncate font-medium">已生成：{result.filename}</span>
+                <Check className="w-4 h-4 shrink-0" />
+                <span className="truncate font-mono">{result.filename}</span>
               </div>
               <a
                 href={result.download_url}
                 download={result.filename}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium shrink-0 transition"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-[#0B0C0E] text-xs font-semibold shrink-0 transition"
               >
-                <Download className="w-3.5 h-3.5" />
-                下载文件
+                <Download className="w-3 h-3" />
+                下载
               </a>
             </div>
           )}
         </div>
 
         {/* Footer */}
-        <div className="px-5 py-3.5 border-t border-zinc-800 flex items-center justify-end gap-2">
+        <div className="px-4 py-3 border-t border-white/[0.075] flex items-center justify-end gap-2 bg-[#141518]">
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-lg text-xs text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer"
+            className="h-8 px-3.5 rounded-md text-xs text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] cursor-pointer"
           >
-            关闭
+            取消
           </button>
           <button
             onClick={handleExport}
             disabled={exporting}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-medium disabled:opacity-50 transition cursor-pointer"
+            className="h-8 inline-flex items-center gap-1.5 px-4 rounded-md bg-[#F4F4F5] hover:bg-white text-[#111214] text-xs font-semibold disabled:opacity-50 transition cursor-pointer"
           >
             {exporting ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                正在生成...
+                处理中...
               </>
             ) : (
               <>

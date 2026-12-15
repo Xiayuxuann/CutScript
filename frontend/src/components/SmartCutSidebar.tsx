@@ -1,13 +1,5 @@
 import { useState } from "react";
-import {
-  Bot,
-  Loader2,
-  MessageSquareOff,
-  RefreshCw,
-  Repeat2,
-  SlidersHorizontal,
-  VolumeX,
-} from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 import type { CutSettings, ProjectStats } from "../types/editor";
 
 interface SmartCutSidebarProps {
@@ -15,6 +7,32 @@ interface SmartCutSidebarProps {
   stats: ProjectStats;
   analyzing: boolean;
   onApplySettings: (next: CutSettings) => void;
+}
+
+function StudioSwitch({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (val: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className={`relative inline-flex h-[18px] w-[32px] shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+        checked ? "bg-[#E85D2A]" : "bg-white/[0.12]"
+      }`}
+    >
+      <span
+        className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+          checked ? "translate-x-[16px]" : "translate-x-[2px]"
+        }`}
+      />
+    </button>
+  );
 }
 
 export function SmartCutSidebar({
@@ -39,52 +57,62 @@ export function SmartCutSidebar({
   };
 
   return (
-    <aside className="w-72 border-r border-zinc-800/80 bg-zinc-950 flex flex-col shrink-0 overflow-y-auto">
-      <div className="p-4 border-b border-zinc-800/80">
-        <div className="flex items-center gap-2 text-xs font-semibold text-zinc-200 uppercase tracking-wider mb-3">
-          <SlidersHorizontal className="w-3.5 h-3.5 text-violet-400" />
-          一键智能粗剪规则
+    <aside className="w-[268px] border-r border-white/[0.075] bg-[#16171A] flex flex-col shrink-0 select-none">
+      {/* Compact Inspector Header + Cut Breakdown */}
+      <div className="px-4 py-3 border-b border-white/[0.075]">
+        <div className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider mb-2.5">
+          粗剪检查器
         </div>
 
-        {/* Summary Badges */}
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-lg bg-zinc-900 border border-zinc-800 p-2">
-            <div className="text-base font-bold text-sky-400">{stats.silence_cuts}</div>
-            <div className="text-[10px] text-zinc-500">静音切除</div>
+        <div className="grid grid-cols-3 divide-x divide-white/[0.07] rounded-lg bg-[#111214] border border-white/[0.07] py-2">
+          <div className="px-2 text-center">
+            <div className="text-sm font-semibold font-mono tabular-nums text-zinc-100">
+              {stats.silence_cuts}
+            </div>
+            <div className="mt-0.5 flex items-center justify-center gap-1 text-[10px] text-zinc-500">
+              <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
+              静音
+            </div>
           </div>
-          <div className="rounded-lg bg-zinc-900 border border-zinc-800 p-2">
-            <div className="text-base font-bold text-amber-400">{stats.filler_cuts}</div>
-            <div className="text-[10px] text-zinc-500">口癖清理</div>
+          <div className="px-2 text-center">
+            <div className="text-sm font-semibold font-mono tabular-nums text-zinc-100">
+              {stats.filler_cuts}
+            </div>
+            <div className="mt-0.5 flex items-center justify-center gap-1 text-[10px] text-zinc-500">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+              口癖
+            </div>
           </div>
-          <div className="rounded-lg bg-zinc-900 border border-zinc-800 p-2">
-            <div className="text-base font-bold text-rose-400">{stats.retake_cuts}</div>
-            <div className="text-[10px] text-zinc-500">NG 重录</div>
+          <div className="px-2 text-center">
+            <div className="text-sm font-semibold font-mono tabular-nums text-zinc-100">
+              {stats.retake_cuts}
+            </div>
+            <div className="mt-0.5 flex items-center justify-center gap-1 text-[10px] text-zinc-500">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#E85D2A]" />
+              NG重录
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="p-4 space-y-5 flex-1 text-xs">
-        {/* Silence Cut */}
+      {/* Controls */}
+      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5 text-xs">
+        {/* Silence */}
         <section className="space-y-3">
-          <label className="flex items-center justify-between cursor-pointer">
-            <span className="flex items-center gap-2 font-medium text-zinc-200">
-              <VolumeX className="w-4 h-4 text-sky-400" />
-              切除长静音停顿
-            </span>
-            <input
-              type="checkbox"
+          <div className="flex items-center justify-between">
+            <span className="font-medium text-zinc-200">静音停顿切除</span>
+            <StudioSwitch
               checked={draft.remove_silence}
-              onChange={(e) => update("remove_silence", e.target.checked)}
-              className="accent-violet-500 w-4 h-4 cursor-pointer"
+              onChange={(v) => update("remove_silence", v)}
             />
-          </label>
+          </div>
 
           {draft.remove_silence && (
-            <div className="pl-1 space-y-3 text-zinc-400">
-              <div>
-                <div className="flex justify-between mb-1">
-                  <span>最短静音阈值</span>
-                  <span className="text-zinc-200 font-mono">
+            <div className="space-y-3 pt-0.5">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-zinc-400">触发阈值</span>
+                  <span className="font-mono tabular-nums text-zinc-200 bg-[#111214] px-1.5 py-0.5 rounded border border-white/[0.06]">
                     {draft.silence_threshold_sec.toFixed(2)}s
                   </span>
                 </div>
@@ -95,14 +123,14 @@ export function SmartCutSidebar({
                   step={0.05}
                   value={draft.silence_threshold_sec}
                   onChange={(e) => update("silence_threshold_sec", Number(e.target.value))}
-                  className="w-full accent-violet-500 cursor-pointer"
+                  className="studio-slider"
                 />
               </div>
 
-              <div>
-                <div className="flex justify-between mb-1">
-                  <span>气口留白 (Padding)</span>
-                  <span className="text-zinc-200 font-mono">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-zinc-400">前后气口留白</span>
+                  <span className="font-mono tabular-nums text-zinc-200 bg-[#111214] px-1.5 py-0.5 rounded border border-white/[0.06]">
                     {Math.round(draft.padding_sec * 1000)}ms
                   </span>
                 </div>
@@ -113,108 +141,93 @@ export function SmartCutSidebar({
                   step={0.02}
                   value={draft.padding_sec}
                   onChange={(e) => update("padding_sec", Number(e.target.value))}
-                  className="w-full accent-violet-500 cursor-pointer"
+                  className="studio-slider"
                 />
               </div>
             </div>
           )}
         </section>
 
-        <div className="border-t border-zinc-800/70" />
+        <div className="border-t border-white/[0.06]" />
 
-        {/* Filler Words */}
+        {/* Fillers */}
         <section className="space-y-2.5">
-          <label className="flex items-center justify-between cursor-pointer">
-            <span className="flex items-center gap-2 font-medium text-zinc-200">
-              <MessageSquareOff className="w-4 h-4 text-amber-400" />
-              清理口癖 / 语气词
-            </span>
-            <input
-              type="checkbox"
+          <div className="flex items-center justify-between">
+            <span className="font-medium text-zinc-200">口癖与语气词</span>
+            <StudioSwitch
               checked={draft.remove_fillers}
-              onChange={(e) => update("remove_fillers", e.target.checked)}
-              className="accent-violet-500 w-4 h-4 cursor-pointer"
+              onChange={(v) => update("remove_fillers", v)}
             />
-          </label>
+          </div>
 
           {draft.remove_fillers && (
             <div className="space-y-1.5">
-              <p className="text-[11px] text-zinc-500">
-                内置中英文（嗯/啊/呃/就是说/um/uh），可追加自定义口头禅：
+              <p className="text-[11px] text-zinc-500 leading-relaxed">
+                默认过滤 嗯/啊/呃/就是说/um/uh，可追加自定义词：
               </p>
               <input
                 type="text"
                 value={fillerInput}
                 onChange={(e) => setFillerInput(e.target.value)}
                 placeholder="例如：然后、对吧、那个"
-                className="w-full rounded-lg bg-zinc-900 border border-zinc-800 px-2.5 py-1.5 text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-violet-500"
+                className="w-full h-8 rounded-md bg-[#111214] border border-white/[0.09] px-2.5 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-white/30"
               />
             </div>
           )}
         </section>
 
-        <div className="border-t border-zinc-800/70" />
+        <div className="border-t border-white/[0.06]" />
 
-        {/* Retake / NG Detection */}
+        {/* Retakes */}
         <section className="space-y-3">
-          <label className="flex items-center justify-between cursor-pointer">
-            <span className="flex items-center gap-2 font-medium text-zinc-200">
-              <Repeat2 className="w-4 h-4 text-rose-400" />
-              识别重录 NG 废片
-            </span>
-            <input
-              type="checkbox"
+          <div className="flex items-center justify-between">
+            <span className="font-medium text-zinc-200">重录 NG 片段检测</span>
+            <StudioSwitch
               checked={draft.remove_retakes}
-              onChange={(e) => update("remove_retakes", e.target.checked)}
-              className="accent-violet-500 w-4 h-4 cursor-pointer"
+              onChange={(v) => update("remove_retakes", v)}
             />
-          </label>
+          </div>
 
           {draft.remove_retakes && (
             <div className="space-y-2.5">
-              <label className="flex items-center justify-between p-2 rounded-lg bg-zinc-900/70 border border-zinc-800 cursor-pointer">
-                <span className="flex items-center gap-1.5 text-zinc-300">
-                  <Bot className="w-3.5 h-3.5 text-violet-400" />
-                  启用 LLM 深度语义判别
-                </span>
-                <input
-                  type="checkbox"
+              <div className="flex items-center justify-between px-2.5 py-2 rounded-md bg-[#111214] border border-white/[0.06]">
+                <span className="text-[11px] text-zinc-300">接入 LLM 语义增强</span>
+                <StudioSwitch
                   checked={draft.use_llm_retake}
-                  onChange={(e) => update("use_llm_retake", e.target.checked)}
-                  className="accent-violet-500 cursor-pointer"
+                  onChange={(v) => update("use_llm_retake", v)}
                 />
-              </label>
+              </div>
 
               {draft.use_llm_retake && (
-                <div className="space-y-2 p-2.5 rounded-lg bg-zinc-900/50 border border-zinc-800/80">
+                <div className="space-y-2 p-2.5 rounded-md bg-[#111214] border border-white/[0.06]">
                   <div>
                     <div className="text-[10px] text-zinc-500 mb-1">
-                      Base URL（兼容 Ollama / DeepSeek / OpenAI）
+                      OpenAI 兼容接口（支持 Ollama / DeepSeek）
                     </div>
                     <input
                       type="text"
                       value={draft.llm_base_url}
                       onChange={(e) => update("llm_base_url", e.target.value)}
-                      className="w-full rounded bg-zinc-950 border border-zinc-800 px-2 py-1 text-[11px] text-zinc-200 focus:outline-none focus:border-violet-500"
+                      className="w-full h-7 rounded bg-[#16171A] border border-white/[0.08] px-2 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-white/30"
                     />
                   </div>
                   <div>
-                    <div className="text-[10px] text-zinc-500 mb-1">Model 名称</div>
+                    <div className="text-[10px] text-zinc-500 mb-1">Model</div>
                     <input
                       type="text"
                       value={draft.llm_model}
                       onChange={(e) => update("llm_model", e.target.value)}
-                      className="w-full rounded bg-zinc-950 border border-zinc-800 px-2 py-1 text-[11px] text-zinc-200 focus:outline-none focus:border-violet-500"
+                      className="w-full h-7 rounded bg-[#16171A] border border-white/[0.08] px-2 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-white/30"
                     />
                   </div>
                   <div>
-                    <div className="text-[10px] text-zinc-500 mb-1">API Key（本地 Ollama 可留空）</div>
+                    <div className="text-[10px] text-zinc-500 mb-1">API Key（本地可留空）</div>
                     <input
                       type="password"
                       value={draft.llm_api_key}
                       onChange={(e) => update("llm_api_key", e.target.value)}
                       placeholder="sk-..."
-                      className="w-full rounded bg-zinc-950 border border-zinc-800 px-2 py-1 text-[11px] text-zinc-200 focus:outline-none focus:border-violet-500"
+                      className="w-full h-7 rounded bg-[#16171A] border border-white/[0.08] px-2 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-white/30"
                     />
                   </div>
                 </div>
@@ -224,19 +237,19 @@ export function SmartCutSidebar({
         </section>
       </div>
 
-      {/* Apply Button */}
-      <div className="p-4 border-t border-zinc-800/80">
+      {/* Footer Apply Action */}
+      <div className="p-3.5 border-t border-white/[0.075]">
         <button
           onClick={handleApply}
           disabled={analyzing}
-          className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-zinc-100 hover:bg-white text-zinc-950 font-semibold text-xs transition disabled:opacity-50 cursor-pointer"
+          className="w-full h-8 inline-flex items-center justify-center gap-1.5 rounded-md bg-[#23262C] hover:bg-[#2B2F37] border border-white/[0.1] text-zinc-100 font-medium text-xs transition disabled:opacity-50 cursor-pointer"
         >
           {analyzing ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" />
           ) : (
             <RefreshCw className="w-3.5 h-3.5" />
           )}
-          重新运行智能粗剪
+          重新应用规则
         </button>
       </div>
     </aside>
