@@ -11,7 +11,7 @@ Auto-remove silences, filler words, and aborted bad takes (NG retakes), preview 
 [![React 19 + TypeScript](https://img.shields.io/badge/Frontend-React%2019%20%2B%20TS-61dafb.svg)](https://react.dev/)
 [![Local First](https://img.shields.io/badge/Privacy-100%25%20Local--First-10b981.svg)](#)
 
-[**English**](#why-cutscript) · [**中文简介**](#-中文简介) · [**Quick Start**](#-quick-start) · [**Roadmap**](#-roadmap)
+[**English**](README.md) · [**简体中文**](README_zh.md) · [**Quick Start**](#-quick-start) · [**Roadmap**](#-roadmap)
 
 <br />
 
@@ -150,13 +150,9 @@ CutScript/
 
 ---
 
-## 🇨🇳 中文简介
+## 🇨🇳 中文文档
 
-**CutScript** 是一款 **100% 本地运行、免费开源的 AI 口播与录屏粗剪神器**，旨在成为 Descript / Gling / TimeBolt 的免费离线平替：
-
-- **三合一自动清废片**：一键识别并划掉长静音、中英文口癖词（嗯/啊/呃/就是说等），以及口播时最耗时间的**说错重录 NG 片段**（支持纯离线启发式识别，也支持接入本地 Ollama / DeepSeek / OpenAI 深度语义判别）。
-- **像改 Word 一样剪视频**：单击文字跳转播放、双击/右键切除或恢复、支持整句切除与 `Ctrl+Z` 撤销，**无需渲染即可实时跳过废片预览节奏**。
-- **无缝对接专业剪辑软件**：除了直接导出带防爆音淡化的 MP4 和自动重新对齐的 SRT 字幕外，更支持无损导出 **DaVinci Resolve / Final Cut Pro (FCPXML)**、**Premiere Pro (EDL)** 与 **剪映草稿工程**。
+查看完整的简体中文说明、安装教程、快捷键与达芬奇/Premiere/剪映导回指南，请阅读 👉 [**README_zh.md**](README_zh.md)。
 
 ---
 
