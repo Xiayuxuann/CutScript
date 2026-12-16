@@ -2,13 +2,15 @@ import { useCallback, useEffect, useState } from "react";
 import {
   createDemoProject,
   deleteProject,
+  diarizeProject,
   getProject,
   listProjects,
   reanalyzeProject,
+  updateSpeakers,
   updateTokens,
   uploadVideoProject,
 } from "./api/client";
-import type { CutSettings, ProjectData, ProjectSummary } from "./types/editor";
+import type { AsrBackend, CutSettings, ProjectData, ProjectSummary } from "./types/editor";
 import { UploadLanding } from "./components/UploadLanding";
 import { Header } from "./components/Header";
 import { SmartCutSidebar } from "./components/SmartCutSidebar";
@@ -27,6 +29,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [loadingMessage, setLoadingMessage] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
+  const [diarizing, setDiarizing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [currentTime, setCurrentTime] = useState(0);
@@ -66,12 +69,16 @@ export default function App() {
     }
   };
 
-  const handleCreateDemo = async () => {
+  const handleCreateDemo = async (mode: "solo" | "podcast" = "solo") => {
     setLoading(true);
-    setLoadingMessage("正在生成演示视频与智能粗剪分析...");
+    setLoadingMessage(
+      mode === "podcast"
+        ? "正在加载双人播客声纹分离 Demo..."
+        : "正在加载真实 AI 人声口播 Demo..."
+    );
     setError(null);
     try {
-      const proj = await createDemoProject();
+      const proj = await createDemoProject(mode);
       setActiveProject(proj);
       setCurrentTime(0);
       setUndoStack([]);
@@ -84,12 +91,19 @@ export default function App() {
     }
   };
 
-  const handleUpload = async (file: File, language: string, modelSize: string) => {
+  const handleUpload = async (
+    file: File,
+    language: string,
+    modelSize: string,
+    asrBackend: AsrBackend,
+    diarize: boolean
+  ) => {
     setLoading(true);
-    setLoadingMessage(`正在本地提取音频并使用 Whisper (${modelSize}) 转录 ${file.name}...`);
+    const engineHint = asrBackend === "funasr" ? "FunASR Paraformer" : `Whisper (${modelSize})`;
+    setLoadingMessage(`正在本地提取音频并使用 ${engineHint} 转录 ${file.name}...`);
     setError(null);
     try {
-      const proj = await uploadVideoProject(file, language, modelSize);
+      const proj = await uploadVideoProject(file, language, modelSize, asrBackend, diarize);
       setActiveProject(proj);
       setCurrentTime(0);
       setUndoStack([]);
@@ -99,6 +113,32 @@ export default function App() {
       setError(err instanceof Error ? err.message : "上传与转录失败");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleDiarize = async (numSpeakers?: number) => {
+    if (!activeProject) return;
+    setDiarizing(true);
+    try {
+      const updated = await diarizeProject(activeProject.id, numSpeakers);
+      setActiveProject(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "声纹分离失败");
+    } finally {
+      setDiarizing(false);
+    }
+  };
+
+  const handleUpdateSpeaker = async (
+    id: string,
+    patch: { label?: string; muted?: boolean }
+  ) => {
+    if (!activeProject) return;
+    try {
+      const updated = await updateSpeakers(activeProject.id, [{ id, ...patch }]);
+      setActiveProject(updated);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "更新说话人失败");
     }
   };
 
@@ -255,12 +295,17 @@ export default function App() {
           key={activeProject.id}
           settings={activeProject.settings}
           stats={activeProject.stats}
+          speakers={activeProject.speakers ?? []}
           analyzing={analyzing}
+          diarizing={diarizing}
           onApplySettings={handleApplySettings}
+          onDiarize={handleDiarize}
+          onUpdateSpeaker={handleUpdateSpeaker}
         />
 
         <TranscriptEditor
           tokens={activeProject.tokens}
+          speakers={activeProject.speakers ?? []}
           currentTime={currentTime}
           onSeek={handleSeek}
           onToggleTokens={handleToggleTokens}

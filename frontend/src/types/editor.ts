@@ -1,6 +1,23 @@
 export type TokenKind = "word" | "silence" | "filler";
 export type DeleteReason = "silence" | "filler" | "retake" | "manual";
 export type SegmentKind = "speech" | "speedup";
+export type AsrBackend = "faster-whisper" | "funasr";
+
+export interface SpeakerProfile {
+  id: string;
+  label: string;
+  color: string;
+  muted: boolean;
+  talk_seconds: number;
+  talk_percent: number;
+}
+
+export interface CapabilitiesResponse {
+  version: string;
+  ffmpeg: boolean;
+  cuda_available: boolean;
+  asr_backends: Record<string, boolean>;
+}
 
 export interface MediaInfo {
   duration: number;
@@ -20,6 +37,7 @@ export interface TranscriptToken {
   kind: TokenKind;
   confidence: number;
   sentence_id: number;
+  speaker?: string | null;
   deleted: boolean;
   delete_reason: DeleteReason | null;
   retake_group: number | null;
@@ -74,6 +92,7 @@ export interface ProjectData {
   asr_engine: string;
   media_info: MediaInfo;
   waveform: number[];
+  speakers: SpeakerProfile[];
   tokens: TranscriptToken[];
   settings: CutSettings;
   keep_segments: KeepSegment[];

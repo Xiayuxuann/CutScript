@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowUpRight,
   Clock,
@@ -9,16 +9,29 @@ import {
   Scissors,
   Trash2,
   Upload,
+  Users,
 } from "lucide-react";
-import { formatTime, type ProjectSummary } from "../types/editor";
+import {
+  formatTime,
+  type AsrBackend,
+  type CapabilitiesResponse,
+  type ProjectSummary,
+} from "../types/editor";
+import { getCapabilities } from "../api/client";
 
 interface UploadLandingProps {
   projects: ProjectSummary[];
   loading: boolean;
   loadingMessage: string;
   error: string | null;
-  onUpload: (file: File, language: string, modelSize: string) => void;
-  onCreateDemo: () => void;
+  onUpload: (
+    file: File,
+    language: string,
+    modelSize: string,
+    asrBackend: AsrBackend,
+    diarize: boolean
+  ) => void;
+  onCreateDemo: (mode: "solo" | "podcast") => void;
   onOpenProject: (id: string) => void;
   onDeleteProject: (id: string) => void;
 }
@@ -37,11 +50,22 @@ export function UploadLanding({
   const [dragging, setDragging] = useState(false);
   const [language, setLanguage] = useState("auto");
   const [modelSize, setModelSize] = useState("small");
+  const [asrBackend, setAsrBackend] = useState<AsrBackend>("faster-whisper");
+  const [diarize, setDiarize] = useState(false);
+  const [caps, setCaps] = useState<CapabilitiesResponse | null>(null);
+
+  useEffect(() => {
+    getCapabilities()
+      .then(setCaps)
+      .catch(() => {});
+  }, []);
 
   const handleFile = (file?: File) => {
     if (!file || loading) return;
-    onUpload(file, language, modelSize);
+    onUpload(file, language, modelSize, asrBackend, diarize);
   };
+
+  const funasrInstalled = Boolean(caps?.asr_backends?.funasr);
 
   return (
     <div className="min-h-screen bg-[#111214] text-[#ECECEE] flex flex-col">
@@ -55,16 +79,27 @@ export function UploadLanding({
             CutScript
           </span>
           <span className="text-[11px] font-mono text-zinc-500 ml-1">
-            v0.3.0 · Local Studio
+            v1.0.0 · Local Studio
           </span>
         </div>
 
-        <div className="flex items-center gap-4 text-[11px] text-zinc-500 font-mono">
-          <span>Whisper ASR</span>
-          <span>·</span>
-          <span>FFmpeg</span>
-          <span>·</span>
-          <span>FCPXML / EDL / CapCut</span>
+        <div className="flex items-center gap-3 text-[11px] text-zinc-500 font-mono">
+          {caps && (
+            <span
+              className={`px-1.5 py-0.5 rounded border text-[10px] ${
+                caps.cuda_available
+                  ? "bg-emerald-500/10 border-emerald-500/25 text-emerald-400"
+                  : "bg-white/[0.04] border-white/[0.07] text-zinc-400"
+              }`}
+            >
+              {caps.cuda_available ? "CUDA GPU" : "CPU Mode"}
+            </span>
+          )}
+          <span className="hidden sm:inline">Whisper / FunASR</span>
+          <span className="hidden sm:inline">·</span>
+          <span className="hidden sm:inline">Diarization</span>
+          <span className="hidden sm:inline">·</span>
+          <span className="hidden sm:inline">FCPXML / EDL / CapCut</span>
         </div>
       </header>
 
@@ -77,7 +112,7 @@ export function UploadLanding({
               新建粗剪工程
             </h1>
             <p className="text-xs text-zinc-400 mt-1">
-              本地转录生成逐字稿，自动清理静音、口癖与重录 NG 片段，无损衔接专业剪辑软件。
+              本地转录生成逐字稿，自动清理静音、口癖与重录 NG 片段，支持录屏快进与双人播客声纹分离。
             </p>
           </div>
 
@@ -138,11 +173,19 @@ export function UploadLanding({
                   </button>
 
                   <button
-                    onClick={onCreateDemo}
-                    className="h-9 inline-flex items-center gap-2 px-4 rounded-lg bg-[#1C1E22] hover:bg-[#24272D] border border-white/[0.1] text-zinc-200 text-xs font-medium transition cursor-pointer"
+                    onClick={() => onCreateDemo("solo")}
+                    className="h-9 inline-flex items-center gap-2 px-3.5 rounded-lg bg-[#1C1E22] hover:bg-[#24272D] border border-white/[0.1] text-zinc-200 text-xs font-medium transition cursor-pointer"
                   >
                     <Play className="w-3.5 h-3.5 text-[#E85D2A]" />
-                    载入内置口播 Demo
+                    载入口播 Demo
+                  </button>
+
+                  <button
+                    onClick={() => onCreateDemo("podcast")}
+                    className="h-9 inline-flex items-center gap-2 px-3.5 rounded-lg bg-[#1C1E22] hover:bg-[#24272D] border border-white/[0.1] text-zinc-200 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Users className="w-3.5 h-3.5 text-sky-400" />
+                    双人播客 Demo
                   </button>
                 </div>
               </div>
@@ -155,45 +198,87 @@ export function UploadLanding({
             )}
           </div>
 
-          {/* Compact Engine Configuration Bar */}
-          <div className="rounded-xl bg-[#16171A] border border-white/[0.075] p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-zinc-400">识别语言</span>
-              <select
-                value={language}
-                onChange={(e) => setLanguage(e.target.value)}
-                className="h-8 rounded-md bg-[#111214] border border-white/[0.09] px-2.5 text-zinc-200 focus:outline-none focus:border-white/30 cursor-pointer"
-              >
-                <option value="auto">自动检测 (Auto)</option>
-                <option value="zh">中文 (Chinese)</option>
-                <option value="en">English</option>
-                <option value="ja">日本語 (Japanese)</option>
-              </select>
-            </label>
+          {/* Engine Configuration Bar */}
+          <div className="rounded-xl bg-[#16171A] border border-white/[0.075] p-4 space-y-3.5 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[11px] font-medium text-zinc-400">语音识别引擎</span>
+                <select
+                  value={asrBackend}
+                  onChange={(e) => setAsrBackend(e.target.value as AsrBackend)}
+                  className="h-8 rounded-md bg-[#111214] border border-white/[0.09] px-2.5 text-zinc-200 focus:outline-none focus:border-white/30 cursor-pointer"
+                >
+                  <option value="faster-whisper">faster-whisper (通用多语)</option>
+                  <option value="funasr">
+                    FunASR · Paraformer {funasrInstalled ? "(已就绪)" : "(需安装可选包)"}
+                  </option>
+                </select>
+              </label>
 
-            <label className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-medium text-zinc-400">本地 Whisper 模型</span>
-              <select
-                value={modelSize}
-                onChange={(e) => setModelSize(e.target.value)}
-                className="h-8 rounded-md bg-[#111214] border border-white/[0.09] px-2.5 text-zinc-200 focus:outline-none focus:border-white/30 cursor-pointer"
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[11px] font-medium text-zinc-400">识别语言</span>
+                <select
+                  value={language}
+                  onChange={(e) => setLanguage(e.target.value)}
+                  disabled={asrBackend === "funasr"}
+                  className="h-8 rounded-md bg-[#111214] border border-white/[0.09] px-2.5 text-zinc-200 focus:outline-none focus:border-white/30 disabled:opacity-50 cursor-pointer"
+                >
+                  <option value="auto">自动检测 (Auto)</option>
+                  <option value="zh">中文 (Chinese)</option>
+                  <option value="en">English</option>
+                  <option value="ja">日本語 (Japanese)</option>
+                </select>
+              </label>
+
+              <label className="flex flex-col gap-1.5">
+                <span className="text-[11px] font-medium text-zinc-400">Whisper 模型规格</span>
+                <select
+                  value={modelSize}
+                  onChange={(e) => setModelSize(e.target.value)}
+                  disabled={asrBackend === "funasr"}
+                  className="h-8 rounded-md bg-[#111214] border border-white/[0.09] px-2.5 text-zinc-200 focus:outline-none focus:border-white/30 disabled:opacity-50 cursor-pointer"
+                >
+                  <option value="tiny">tiny — 极速预览</option>
+                  <option value="base">base — 轻量均衡</option>
+                  <option value="small">small — 推荐默认</option>
+                  <option value="medium">medium — 高精度中文</option>
+                  <option value="large-v3">large-v3 — 最高精度</option>
+                </select>
+              </label>
+            </div>
+
+            <div className="border-t border-white/[0.06] pt-3 flex items-center justify-between">
+              <div>
+                <div className="text-[11px] font-medium text-zinc-200">
+                  导入时自动运行多说话人声纹分离（播客 / 访谈模式）
+                </div>
+                <div className="text-[10px] text-zinc-500">
+                  纯本地离线声学聚类，自动标出不同说话人并支持单人轨道一键静音
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={diarize}
+                onClick={() => setDiarize((v) => !v)}
+                className={`relative inline-flex h-[18px] w-[32px] shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                  diarize ? "bg-[#E85D2A]" : "bg-white/[0.12]"
+                }`}
               >
-                <option value="tiny">tiny — 极速预览</option>
-                <option value="base">base — 轻量均衡</option>
-                <option value="small">small — 推荐默认</option>
-                <option value="medium">medium — 高精度中文</option>
-                <option value="large-v3">large-v3 — 最高精度</option>
-              </select>
-            </label>
+                <span
+                  className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform ${
+                    diarize ? "translate-x-[16px]" : "translate-x-[2px]"
+                  }`}
+                />
+              </button>
+            </div>
           </div>
         </section>
 
         {/* Right: Recent Workspace Projects */}
         <section className="lg:col-span-5 flex flex-col gap-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-zinc-200">
-              最近工程
-            </h2>
+            <h2 className="text-sm font-semibold text-zinc-200">最近工程</h2>
             <span className="text-[11px] font-mono text-zinc-500">
               {projects.length} 个本地项目
             </span>
@@ -205,7 +290,7 @@ export function UploadLanding({
                 <FileVideo className="w-6 h-6 text-zinc-600 mx-auto mb-2.5" />
                 <p className="text-xs text-zinc-400">暂无历史工程</p>
                 <p className="text-[11px] text-zinc-600 mt-1">
-                  导入素材或点击左侧「载入内置口播 Demo」立即体验
+                  导入素材或点击左侧「载入口播 Demo / 双人播客 Demo」立即体验
                 </p>
               </div>
             ) : (

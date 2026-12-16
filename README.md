@@ -6,7 +6,8 @@
 
 Auto-remove silences, filler words, and aborted bad takes (NG retakes), preview cuts in real time with zero rendering wait, and export to **MP4**, **remapped SRT**, **DaVinci Resolve / Final Cut Pro (FCPXML)**, **Premiere Pro (EDL)**, or **Jianying / CapCut Draft**.
 
-[![Release](https://img.shields.io/badge/Release-v0.3.0-E85D2A.svg)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-v1.0.0-E85D2A.svg)](CHANGELOG.md)
+[![CI](https://github.com/Xiayuxuann/CutScript/actions/workflows/ci.yml/badge.svg)](https://github.com/Xiayuxuann/CutScript/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3f3f46.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3b82f6.svg)](https://www.python.org/)
 [![React 19 + TypeScript](https://img.shields.io/badge/Frontend-React%2019%20%2B%20TS-06b6d4.svg)](https://react.dev/)
@@ -47,12 +48,18 @@ Commercial tools charge **$15–$30/month**, cap monthly hours, and upload your 
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/assets/cutscript-launcher.png" alt="CutScript Project Launcher" width="100%" />
-      <p align="center"><sub><b>Project Launcher</b> — Local workspace manager, Whisper model selector & instant demo</sub></p>
+      <img src="docs/assets/cutscript-podcast-preview.png" alt="CutScript 2-Speaker Podcast Diarization Studio" width="100%" />
+      <p align="center"><sub><b>Multi-Speaker Podcast Diarization</b> — Offline MFCC speaker tracks, talk-time bars & one-click mute</sub></p>
     </td>
     <td width="50%">
       <img src="docs/assets/cutscript-export-modal.png" alt="CutScript Multi-Format Export Modal" width="100%" />
       <p align="center"><sub><b>Multi-Format Export & Audio Mastering</b> — MP4 with Studio Denoise & -14 LUFS, FCPXML, EDL, CapCut & SRT</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2">
+      <img src="docs/assets/cutscript-launcher.png" alt="CutScript Project Launcher" width="100%" />
+      <p align="center"><sub><b>Project Launcher</b> — Whisper / FunASR Paraformer selector, CUDA detection, Solo & 2-Speaker Podcast demos</sub></p>
     </td>
   </tr>
 </table>
@@ -116,6 +123,17 @@ npm install
 ```
 
 ### 2. Run CutScript
+
+**Native Desktop App (Electron — `.exe` / `.dmg` / `.AppImage`):**
+```bash
+cd desktop && npm install && npm start
+# Build installers: npm run build:win | npm run build:mac | npm run build:linux
+```
+
+**Optional FunASR / Paraformer (3–5x faster Chinese ASR):**
+```bash
+pip install -r backend/requirements-funasr.txt
+```
 
 **Docker Compose (single-container, port 8000):**
 ```bash
@@ -191,9 +209,9 @@ In the left Inspector sidebar, enable <b>LLM Semantic Enhancement</b>, set Base 
 - [x] Screen-recording silent-wait auto-speedup (`2x–8x` live preview, amber NLE timeline clips, FFmpeg `setpts`, FCPXML `<timeMap>` & CapCut speed export) (`v0.3.0`)
 - [x] One-click Studio Voice Denoise & `-14 LUFS` broadcast loudness normalization (`v0.3.0`)
 - [x] Single-container `Dockerfile` + `docker-compose.yml` deployment (`v0.3.0`)
-- [ ] FunASR / Paraformer native backend option for ultra-fast Chinese ASR
-- [ ] Multi-track podcast speaker diarization & auto camera switching
-- [ ] Native desktop installer (Tauri / Electron)
+- [x] **FunASR / Paraformer** optional native Chinese ASR backend (`requirements-funasr.txt` + auto capability detection) (`v1.0.0`)
+- [x] **Multi-Speaker Podcast Diarization** (pure offline 12-dim MFCC voiceprint clustering, talk-time ratios, rename/mute speaker tracks, speaker-labeled SRT & built-in 2-speaker neural Podcast Demo) (`v1.0.0`)
+- [x] **Electron Native Desktop App** (`desktop/` packaging for Windows `.exe`, macOS `.dmg`, Linux `.AppImage`) & GitHub Actions CI (`v1.0.0`)
 
 ---
 

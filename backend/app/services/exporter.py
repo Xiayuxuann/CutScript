@@ -57,25 +57,35 @@ def build_remapped_srt(
     tokens: list[TranscriptToken],
     keep_segments: list[KeepSegment],
     max_chars_per_cue: int = 28,
+    speaker_labels: dict[str, str] | None = None,
 ) -> str:
     """Generate SRT subtitles whose timestamps align precisely with the exported cut video."""
     kept_words = [t for t in tokens if not t.deleted and t.kind != "silence"]
     if not kept_words or not keep_segments:
         return ""
 
+    distinct_speakers = {t.speaker for t in kept_words if t.speaker}
+    include_speaker = len(distinct_speakers) > 1
+
     cues: list[tuple[float, float, str]] = []
     buf_text = ""
     buf_start: float | None = None
     buf_end: float | None = None
+    buf_speaker: str | None = None
     last_sent_id: int | None = None
 
     def flush():
-        nonlocal buf_text, buf_start, buf_end
+        nonlocal buf_text, buf_start, buf_end, buf_speaker
         if buf_text.strip() and buf_start is not None and buf_end is not None:
-            cues.append((buf_start, max(buf_start + 0.25, buf_end), buf_text.strip()))
+            prefix = ""
+            if include_speaker and buf_speaker:
+                lbl = (speaker_labels or {}).get(buf_speaker, buf_speaker)
+                prefix = f"[{lbl}] "
+            cues.append((buf_start, max(buf_start + 0.25, buf_end), prefix + buf_text.strip()))
         buf_text = ""
         buf_start = None
         buf_end = None
+        buf_speaker = None
 
     for tok in kept_words:
         mapped_start = _map_source_time_to_cut_time(tok.start, keep_segments)
@@ -86,15 +96,16 @@ def build_remapped_srt(
             mapped_end = mapped_start + max(0.12, tok.end - tok.start)
 
         sent_changed = last_sent_id is not None and tok.sentence_id != last_sent_id
+        spk_changed = buf_speaker is not None and tok.speaker != buf_speaker
         time_jump = buf_end is not None and (mapped_start - buf_end) > 0.8
         too_long = len(buf_text) + len(tok.text) > max_chars_per_cue
 
-        if buf_text and (sent_changed or time_jump or too_long):
+        if buf_text and (sent_changed or spk_changed or time_jump or too_long):
             flush()
 
         if buf_start is None:
             buf_start = mapped_start
-        # Add space between Latin words, no extra space for CJK
+            buf_speaker = tok.speaker
         if buf_text and tok.text and buf_text[-1].isascii() and tok.text[0].isascii():
             buf_text += " " + tok.text
         else:
@@ -336,8 +347,9 @@ def export_project(
 
     if fmt == "srt":
         out_path = export_dir / f"{safe_stem}_cut.srt"
+        spk_map = {s.id: s.label for s in project.speakers}
         out_path.write_text(
-            build_remapped_srt(project.tokens, project.keep_segments),
+            build_remapped_srt(project.tokens, project.keep_segments, speaker_labels=spk_map),
             encoding="utf-8",
         )
         return out_path

@@ -2,6 +2,19 @@
 
 All notable changes to **CutScript** will be documented in this file.
 
+## [v1.0.0] - 2026-12-16
+
+### Added
+- **Optional FunASR / Paraformer Native Chinese ASR Backend**:
+  - Added `funasr` (`paraformer-zh` + `fsmn-vad` + `ct-punc`) adapter in `transcriber.py`, optional `backend/requirements-funasr.txt`, `GET /api/capabilities` hardware/backend discovery, and an ASR Engine selector + CUDA GPU badge in the Project Launcher.
+- **Offline Multi-Speaker Podcast Diarization**:
+  - Built a zero-token, pure-NumPy 12-dim MFCC + pitch-band acoustic speaker diarizer (`backend/app/services/diarizer.py`) with automatic silhouette-based speaker splitting.
+  - Added `POST /api/projects/{id}/diarize`, `PATCH /api/projects/{id}/speakers`, Inspector Speaker Tracks panel (editable speaker labels, talk-time % bars, one-click mute/unmute speaker track), colored speaker badges in the editorial transcript, and speaker-prefixed SRT export (`[主持人]` / `[嘉宾 · 林夏]`).
+  - Added a built-in **2-Speaker Neural Podcast Demo** (`backend/assets/demo_podcast.mp4`, dual-camera split-screen monitor with `zh-CN-YunxiNeural` Host + `zh-CN-XiaoxiaoNeural` Guest) and reproducible generator `scripts/generate_podcast_demo.py`.
+- **Electron Desktop App Packaging & GitHub Actions CI**:
+  - Added `desktop/` Electron shell (`main.js`, `preload.js`, `package.json`, `desktop/README.md`) configured with `electron-builder` for Windows NSIS `.exe`, macOS `.dmg`, and Linux `.AppImage`.
+  - Added `.github/workflows/ci.yml` running backend `pytest` + frontend `tsc -b && vite build` automatically on every push and PR.
+
 ## [v0.3.0] - 2026-12-16
 
 ### Added

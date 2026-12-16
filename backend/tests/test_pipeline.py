@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app.models import CutSettings, TranscriptToken
 from app.services.analyzer import analyze_tokens
+from app.services.diarizer import diarize_tokens
 from app.services.exporter import (
     build_edl,
     build_fcpxml,
@@ -20,6 +21,7 @@ from app.services.exporter import (
     export_project,
 )
 from app.services.project_store import create_demo_project, delete_project, project_dir
+from app.services.transcriber import get_asr_capabilities
 
 
 def test_smart_cut_detects_silence_fillers_and_retakes():
@@ -170,5 +172,40 @@ def test_screen_recording_speedup_and_studio_audio_mastering(tmp_path):
         )
         assert mastered_mp4.exists()
         assert mastered_mp4.stat().st_size > 10_000
+    finally:
+        delete_project(project.id)
+
+
+def test_podcast_speaker_diarization_and_capabilities():
+    # 1. Verify ASR capability detection (faster-whisper + optional funasr)
+    _, backends = get_asr_capabilities()
+    assert backends["faster-whisper"] is True
+    assert "funasr" in backends
+
+    # 2. Verify 2-speaker neural podcast demo & offline acoustic speaker diarization
+    project = create_demo_project(mode="podcast")
+    try:
+        assert len(project.speakers) == 2
+        wav_path = project_dir(project.id) / "audio.wav"
+        assert wav_path.exists()
+
+        # Strip speaker metadata and run acoustic diarization from scratch on real male+female WAV
+        stripped = [t.model_copy(update={"speaker": None}) for t in project.tokens]
+        diarized_tokens, profiles = diarize_tokens(wav_path, stripped, num_speakers=2)
+        assert len(profiles) == 2
+
+        # Verify sentences 0 (male host) and 1 (female guest) were separated into different speakers
+        spk_s0 = next(t.speaker for t in diarized_tokens if t.kind != "silence" and t.sentence_id == 0)
+        spk_s1 = next(t.speaker for t in diarized_tokens if t.kind != "silence" and t.sentence_id == 1)
+        assert spk_s0 is not None and spk_s1 is not None
+        assert spk_s0 != spk_s1
+
+        # Verify speaker-labeled SRT export for multi-speaker podcasts
+        spk_map = {s.id: s.label for s in project.speakers}
+        srt_text = build_remapped_srt(
+            project.tokens, project.keep_segments, speaker_labels=spk_map
+        )
+        assert "[主持人]" in srt_text
+        assert "[嘉宾 · 林夏]" in srt_text
     finally:
         delete_project(project.id)

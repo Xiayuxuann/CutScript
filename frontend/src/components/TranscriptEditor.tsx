@@ -1,9 +1,14 @@
 import { useMemo, useState } from "react";
 import { RotateCcw, Scissors, Search } from "lucide-react";
-import { formatTime, type TranscriptToken } from "../types/editor";
+import {
+  formatTime,
+  type SpeakerProfile,
+  type TranscriptToken,
+} from "../types/editor";
 
 interface TranscriptEditorProps {
   tokens: TranscriptToken[];
+  speakers: SpeakerProfile[];
   currentTime: number;
   onSeek: (time: number) => void;
   onToggleTokens: (ids: string[], deleted: boolean) => void;
@@ -12,6 +17,7 @@ interface TranscriptEditorProps {
 interface SentenceGroup {
   sentenceId: number;
   start: number;
+  speakerId: string | null;
   tokens: TranscriptToken[];
   isRetakeSentence: boolean;
   allDeleted: boolean;
@@ -19,12 +25,19 @@ interface SentenceGroup {
 
 export function TranscriptEditor({
   tokens,
+  speakers,
   currentTime,
   onSeek,
   onToggleTokens,
 }: TranscriptEditorProps) {
   const [search, setSearch] = useState("");
   const [hideDeleted, setHideDeleted] = useState(false);
+
+  const speakerMap = useMemo(() => {
+    const m = new Map<string, SpeakerProfile>();
+    for (const s of speakers) m.set(s.id, s);
+    return m;
+  }, [speakers]);
 
   const groups = useMemo<SentenceGroup[]>(() => {
     const map = new Map<number, TranscriptToken[]>();
@@ -41,9 +54,11 @@ export function TranscriptEditor({
         const isRetakeSentence =
           speech.length > 0 && speech.every((t) => t.delete_reason === "retake");
         const allDeleted = list.length > 0 && list.every((t) => t.deleted);
+        const speakerId = speech.find((t) => t.speaker)?.speaker ?? null;
         return {
           sentenceId,
           start: list[0]?.start ?? 0,
+          speakerId,
           tokens: list,
           isRetakeSentence,
           allDeleted,
@@ -152,14 +167,30 @@ export function TranscriptEditor({
                       : ""
                   }`}
                 >
-                  {group.isRetakeSentence && (
-                    <div className="mb-1 flex items-center gap-2 select-none">
-                      <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#E85D2A]">
-                        NG RETAKE
-                      </span>
-                      <span className="text-[11px] text-zinc-500">
-                        检测到后续重录，已自动划除
-                      </span>
+                  {(group.speakerId || group.isRetakeSentence) && (
+                    <div className="mb-1 flex items-center gap-2.5 select-none">
+                      {group.speakerId && (
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-300">
+                          <span
+                            className="w-1.5 h-1.5 rounded-full"
+                            style={{
+                              backgroundColor:
+                                speakerMap.get(group.speakerId)?.color ?? "#E85D2A",
+                            }}
+                          />
+                          {speakerMap.get(group.speakerId)?.label ?? group.speakerId}
+                        </span>
+                      )}
+                      {group.isRetakeSentence && (
+                        <>
+                          <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#E85D2A]">
+                            NG RETAKE
+                          </span>
+                          <span className="text-[11px] text-zinc-500">
+                            检测到后续重录，已自动划除
+                          </span>
+                        </>
+                      )}
                     </div>
                   )}
 

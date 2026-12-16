@@ -11,11 +11,14 @@ from pathlib import Path
 from app.config import BASE_DIR, PROJECTS_DIR
 from app.models import CutSettings, ProjectData, ProjectSummary, TranscriptToken
 from app.services.analyzer import analyze_tokens
+from app.services.diarizer import build_speaker_profiles, diarize_tokens
 from app.services.media import compute_waveform_peaks, extract_audio_wav, generate_demo_video, probe_media
 
 DEMO_ASSETS_DIR = BASE_DIR / "backend" / "assets"
 BUNDLED_DEMO_MP4 = DEMO_ASSETS_DIR / "demo_talking_head.mp4"
 BUNDLED_DEMO_JSON = DEMO_ASSETS_DIR / "demo_transcript.json"
+BUNDLED_PODCAST_MP4 = DEMO_ASSETS_DIR / "demo_podcast.mp4"
+BUNDLED_PODCAST_JSON = DEMO_ASSETS_DIR / "demo_podcast_transcript.json"
 
 
 def _now_iso() -> str:
@@ -83,18 +86,40 @@ def delete_project(project_id: str) -> bool:
     return False
 
 
-def create_demo_project() -> ProjectData:
-    """Create a realistic interactive demo project with real AI-voiced speech, silences, fillers, and NG retakes."""
-    pid = f"demo_{uuid.uuid4().hex[:8]}"
+def create_demo_project(mode: str = "solo") -> ProjectData:
+    """Create a realistic interactive demo project ('solo' talking-head or 'podcast' 2-speaker)."""
+    is_podcast = mode == "podcast"
+    pid = f"demo_{'pod_' if is_podcast else ''}{uuid.uuid4().hex[:8]}"
     pdir = project_dir(pid)
     pdir.mkdir(parents=True, exist_ok=True)
 
-    video_filename = "cutscript_demo_talking_head.mp4"
+    video_filename = (
+        "cutscript_demo_podcast.mp4" if is_podcast else "cutscript_demo_talking_head.mp4"
+    )
     video_path = pdir / video_filename
     wav_path = pdir / "audio.wav"
+    speaker_labels_hint: dict[str, str] = {}
 
-    # Prefer bundled real neural-voiced talking-head demo asset when available
-    if BUNDLED_DEMO_MP4.exists() and BUNDLED_DEMO_JSON.exists():
+    if is_podcast and BUNDLED_PODCAST_MP4.exists() and BUNDLED_PODCAST_JSON.exists():
+        shutil.copy2(BUNDLED_PODCAST_MP4, video_path)
+        meta = json.loads(BUNDLED_PODCAST_JSON.read_text(encoding="utf-8"))
+        raw_tokens = [
+            TranscriptToken(
+                id=item["id"],
+                text=item["text"],
+                start=float(item["start"]),
+                end=float(item["end"]),
+                kind="word",
+                sentence_id=int(item["sentence_id"]),
+                speaker=item.get("speaker"),
+            )
+            for item in meta.get("tokens", [])
+        ]
+        total_duration = float(meta.get("duration", 32.0))
+        speaker_labels_hint = meta.get("speaker_labels", {})
+        asr_label = "demo-podcast (2-Speaker Neural)"
+        project_title = "演示项目 · 双人播客声纹分离 Demo"
+    elif BUNDLED_DEMO_MP4.exists() and BUNDLED_DEMO_JSON.exists():
         shutil.copy2(BUNDLED_DEMO_MP4, video_path)
         meta = json.loads(BUNDLED_DEMO_JSON.read_text(encoding="utf-8"))
         raw_tokens = [
@@ -110,8 +135,8 @@ def create_demo_project() -> ProjectData:
         ]
         total_duration = float(meta.get("duration", 27.6))
         asr_label = f"demo-neural ({meta.get('voice', 'zh-CN-YunxiNeural')})"
+        project_title = "演示项目 · 口播智能粗剪 Demo"
     else:
-        # Procedural fallback if bundled demo asset is absent
         demo_script: list[tuple[str, float, float, int]] = [
             ("大家好，", 1.20, 1.80, 0),
             ("嗯", 1.85, 2.25, 0),
@@ -150,6 +175,7 @@ def create_demo_project() -> ProjectData:
         speech_windows = [(s, e) for _, s, e, _ in demo_script]
         generate_demo_video(video_path, speech_windows=speech_windows, duration=total_duration)
         asr_label = "built-in-demo"
+        project_title = "演示项目 · 口播智能粗剪 Demo"
 
     extract_audio_wav(video_path, wav_path)
     media_info = probe_media(video_path)
@@ -163,10 +189,23 @@ def create_demo_project() -> ProjectData:
         preserve_manual=False,
     )
 
+    if is_podcast:
+        # Run real acoustic diarization or build profiles from speaker metadata
+        if any(t.speaker for t in analyzed_tokens):
+            speakers = build_speaker_profiles(
+                analyzed_tokens, existing_labels=speaker_labels_hint
+            )
+        else:
+            analyzed_tokens, speakers = diarize_tokens(
+                wav_path, analyzed_tokens, num_speakers=2, existing_labels=speaker_labels_hint
+            )
+    else:
+        speakers = []
+
     now = _now_iso()
     project = ProjectData(
         id=pid,
-        name="演示项目 · 口播智能粗剪 Demo",
+        name=project_title,
         created_at=now,
         updated_at=now,
         status="ready",
@@ -176,6 +215,7 @@ def create_demo_project() -> ProjectData:
         asr_engine=asr_label,
         media_info=media_info,
         waveform=waveform,
+        speakers=speakers,
         tokens=analyzed_tokens,
         settings=settings,
         keep_segments=keep_segments,

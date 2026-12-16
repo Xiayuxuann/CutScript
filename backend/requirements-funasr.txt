@@ -1,0 +1,4 @@
+# Optional ultra-fast Chinese ASR backend (Alibaba DAMO FunASR / Paraformer)
+# Install with: pip install -r backend/requirements-funasr.txt
+funasr>=1.1.0
+modelscope>=1.18.0

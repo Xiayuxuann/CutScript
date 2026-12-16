@@ -1,4 +1,6 @@
 import type {
+  AsrBackend,
+  CapabilitiesResponse,
   CutSettings,
   DeleteReason,
   ExportFormat,
@@ -21,6 +23,11 @@ async function handleResponse<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+export async function getCapabilities(): Promise<CapabilitiesResponse> {
+  const res = await fetch("/api/capabilities");
+  return handleResponse<CapabilitiesResponse>(res);
+}
+
 export async function listProjects(): Promise<ProjectSummary[]> {
   const res = await fetch("/api/projects");
   return handleResponse<ProjectSummary[]>(res);
@@ -31,23 +38,51 @@ export async function getProject(projectId: string): Promise<ProjectData> {
   return handleResponse<ProjectData>(res);
 }
 
-export async function createDemoProject(): Promise<ProjectData> {
-  const res = await fetch("/api/projects/demo", { method: "POST" });
+export async function createDemoProject(mode: "solo" | "podcast" = "solo"): Promise<ProjectData> {
+  const res = await fetch(`/api/projects/demo?mode=${mode}`, { method: "POST" });
   return handleResponse<ProjectData>(res);
 }
 
 export async function uploadVideoProject(
   file: File,
   language = "auto",
-  modelSize = "small"
+  modelSize = "small",
+  asrBackend: AsrBackend = "faster-whisper",
+  diarize = false
 ): Promise<ProjectData> {
   const form = new FormData();
   form.append("file", file);
   form.append("language", language);
   form.append("model_size", modelSize);
+  form.append("asr_backend", asrBackend);
+  form.append("diarize", String(diarize));
   const res = await fetch("/api/projects/upload", {
     method: "POST",
     body: form,
+  });
+  return handleResponse<ProjectData>(res);
+}
+
+export async function diarizeProject(
+  projectId: string,
+  numSpeakers?: number
+): Promise<ProjectData> {
+  const res = await fetch(`/api/projects/${projectId}/diarize`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ num_speakers: numSpeakers ?? null }),
+  });
+  return handleResponse<ProjectData>(res);
+}
+
+export async function updateSpeakers(
+  projectId: string,
+  speakers: Array<{ id: string; label?: string; muted?: boolean }>
+): Promise<ProjectData> {
+  const res = await fetch(`/api/projects/${projectId}/speakers`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ speakers }),
   });
   return handleResponse<ProjectData>(res);
 }

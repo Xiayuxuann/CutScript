@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import os
 import re
 from pathlib import Path
@@ -10,6 +11,24 @@ from app.models import TranscriptToken
 from app.services.media import detect_audio_silences
 
 _WHISPER_MODEL_CACHE: dict[tuple[str, str, str], object] = {}
+_FUNASR_MODEL_CACHE: dict[str, object] = {}
+
+
+def is_funasr_available() -> bool:
+    """Check whether optional Alibaba FunASR / Paraformer package is installed."""
+    return importlib.util.find_spec("funasr") is not None
+
+
+def is_faster_whisper_available() -> bool:
+    return importlib.util.find_spec("faster_whisper") is not None
+
+
+def get_asr_capabilities() -> tuple[bool, dict[str, bool]]:
+    device, _ = _detect_device()
+    return device == "cuda", {
+        "faster-whisper": is_faster_whisper_available(),
+        "funasr": is_funasr_available(),
+    }
 
 
 def _detect_device() -> tuple[str, str]:
@@ -73,16 +92,129 @@ def _split_cjk_or_word_tokens(text: str, start: float, end: float) -> list[tuple
     return result
 
 
+def _get_funasr_model():
+    from funasr import AutoModel
+
+    device, _ = _detect_device()
+    if device not in _FUNASR_MODEL_CACHE:
+        _FUNASR_MODEL_CACHE[device] = AutoModel(
+            model="paraformer-zh",
+            vad_model="fsmn-vad",
+            punc_model="ct-punc",
+            device="cuda:0" if device == "cuda" else "cpu",
+            disable_update=True,
+        )
+    return _FUNASR_MODEL_CACHE[device]
+
+
+def _transcribe_with_funasr(
+    wav_path: Path,
+    duration: float,
+) -> tuple[list[TranscriptToken], str, str]:
+    """Run native Alibaba FunASR Paraformer for ultra-fast Chinese ASR with character timestamps."""
+    model = _get_funasr_model()
+    res = model.generate(input=str(wav_path), batch_size_s=300)
+    if not res or not isinstance(res, list):
+        raise RuntimeError("FunASR returned empty result")
+
+    item = res[0]
+    text = str(item.get("text", "")).strip()
+    timestamps = item.get("timestamp") or []
+    if not text:
+        return [], "zh", "funasr (paraformer-zh)"
+
+    # Split text into punctuation-bounded readable phrases aligned with Paraformer ms timestamps
+    chars = [c for c in text if not c.isspace()]
+    tokens: list[TranscriptToken] = []
+    sent_id = 0
+    tok_idx = 0
+
+    if timestamps and len(timestamps) > 0:
+        # Map non-punctuation characters to Paraformer timestamp entries
+        buf = ""
+        buf_start: float | None = None
+        buf_end: float | None = None
+        ts_cursor = 0
+
+        for ch in chars:
+            is_punc = bool(re.match(r"[，。！？、；：,.!?;:]", ch))
+            if not is_punc and ts_cursor < len(timestamps):
+                ts = timestamps[ts_cursor]
+                ts_cursor += 1
+                t0 = max(0.0, float(ts[0]) / 1000.0)
+                t1 = min(duration, max(t0 + 0.02, float(ts[1]) / 1000.0))
+                if buf_start is None:
+                    buf_start = t0
+                buf_end = t1
+            buf += ch
+
+            should_flush = is_punc or len(buf) >= 6
+            if should_flush and buf.strip() and buf_start is not None and buf_end is not None:
+                tokens.append(
+                    TranscriptToken(
+                        id=f"t_{tok_idx}",
+                        text=buf.strip(),
+                        start=round(buf_start, 3),
+                        end=round(buf_end, 3),
+                        kind="word",
+                        confidence=0.98,
+                        sentence_id=sent_id,
+                    )
+                )
+                tok_idx += 1
+                if ch in "。！？.!?":
+                    sent_id += 1
+                buf = ""
+                buf_start = None
+                buf_end = None
+
+        if buf.strip() and buf_start is not None and buf_end is not None:
+            tokens.append(
+                TranscriptToken(
+                    id=f"t_{tok_idx}",
+                    text=buf.strip(),
+                    start=round(buf_start, 3),
+                    end=round(buf_end, 3),
+                    kind="word",
+                    confidence=0.98,
+                    sentence_id=sent_id,
+                )
+            )
+    else:
+        for piece_text, p_start, p_end in _split_cjk_or_word_tokens(text, 0.0, duration):
+            tokens.append(
+                TranscriptToken(
+                    id=f"t_{tok_idx}",
+                    text=piece_text,
+                    start=p_start,
+                    end=p_end,
+                    kind="word",
+                    sentence_id=sent_id,
+                )
+            )
+            tok_idx += 1
+
+    return tokens, "zh", "funasr (paraformer-zh)"
+
+
 def transcribe_audio(
     wav_path: Path,
     duration: float,
     language: str = "auto",
     model_size: str | None = None,
+    asr_backend: str = "faster-whisper",
 ) -> tuple[list[TranscriptToken], str, str]:
-    """Transcribe WAV into word-level TranscriptTokens.
+    """Transcribe WAV into word-level TranscriptTokens using faster-whisper or optional FunASR.
 
     Returns (tokens, detected_language, engine_label).
     """
+    if asr_backend == "funasr" and is_funasr_available():
+        try:
+            return _transcribe_with_funasr(wav_path, duration)
+        except Exception:
+            # Cleanly fall back to faster-whisper if FunASR runtime fails
+            pass
+
     chosen_model = model_size or os.environ.get("CUTSCRIPT_WHISPER_MODEL", "small")
     lang_arg = None if language in ("", "auto") else language
 

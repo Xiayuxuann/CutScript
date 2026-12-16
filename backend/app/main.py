@@ -16,13 +16,17 @@ from app.config import BASE_DIR, get_ffmpeg_exe
 from app.models import (
     AnalyzeRequest,
     BulkTokenUpdateRequest,
+    CapabilitiesResponse,
     CutSettings,
+    DiarizeRequest,
     ExportRequest,
     ExportResponse,
     ProjectData,
     ProjectSummary,
+    SpeakerUpdateRequest,
 )
 from app.services.analyzer import analyze_tokens, compute_timeline
+from app.services.diarizer import build_speaker_profiles, diarize_tokens
 from app.services.exporter import export_project
 from app.services.media import compute_waveform_peaks, extract_audio_wav, probe_media
 from app.services.project_store import (
@@ -33,12 +37,12 @@ from app.services.project_store import (
     project_dir,
     save_project,
 )
-from app.services.transcriber import transcribe_audio
+from app.services.transcriber import get_asr_capabilities, transcribe_audio
 
 app = FastAPI(
     title="CutScript API",
     description="Open-source local AI rough-cut video editor backend.",
-    version="0.3.0",
+    version="1.0.0",
 )
 
 app.add_middleware(
@@ -60,14 +64,30 @@ def health_check() -> dict[str, str]:
     return {"status": "ok", "app": "CutScript", "ffmpeg": ffmpeg_ok}
 
 
+@app.get("/api/capabilities", response_model=CapabilitiesResponse)
+def get_capabilities() -> CapabilitiesResponse:
+    ffmpeg_ok = True
+    try:
+        get_ffmpeg_exe()
+    except Exception:
+        ffmpeg_ok = False
+    cuda_ok, backends = get_asr_capabilities()
+    return CapabilitiesResponse(
+        version="1.0.0",
+        ffmpeg=ffmpeg_ok,
+        cuda_available=cuda_ok,
+        asr_backends=backends,
+    )
+
+
 @app.get("/api/projects", response_model=list[ProjectSummary])
 def get_projects() -> list[ProjectSummary]:
     return list_projects()
 
 
 @app.post("/api/projects/demo", response_model=ProjectData)
-def post_demo_project() -> ProjectData:
-    return create_demo_project()
+def post_demo_project(mode: str = "solo") -> ProjectData:
+    return create_demo_project(mode=mode)
 
 
 @app.post("/api/projects/upload", response_model=ProjectData)
@@ -75,6 +95,8 @@ async def upload_project(
     file: UploadFile = File(...),
     language: str = Form(default="auto"),
     model_size: str = Form(default="small"),
+    asr_backend: str = Form(default="faster-whisper"),
+    diarize: bool = Form(default=False),
 ) -> ProjectData:
     if not file.filename:
         raise HTTPException(status_code=400, detail="Missing filename.")
@@ -99,6 +121,7 @@ async def upload_project(
                 duration=media_info.duration,
                 language=language,
                 model_size=model_size,
+                asr_backend=asr_backend,
             )
         else:
             waveform = [0.0] * 240
@@ -111,6 +134,10 @@ async def upload_project(
             settings=settings,
             preserve_manual=False,
         )
+
+        speakers = []
+        if diarize and media_info.has_audio and wav_path.exists():
+            analyzed_tokens, speakers = diarize_tokens(wav_path, analyzed_tokens)
 
         now = datetime.now(timezone.utc).isoformat()
         project = ProjectData(
@@ -125,6 +152,7 @@ async def upload_project(
             asr_engine=engine_label,
             media_info=media_info,
             waveform=waveform,
+            speakers=speakers,
             tokens=analyzed_tokens,
             settings=settings,
             keep_segments=keep_segments,
@@ -179,6 +207,74 @@ def reanalyze_project(project_id: str, req: AnalyzeRequest) -> ProjectData:
     proj.tokens = tokens
     proj.keep_segments = keep_segments
     proj.stats = stats
+    if proj.speakers:
+        proj.speakers = build_speaker_profiles(
+            proj.tokens,
+            existing_labels={s.id: s.label for s in proj.speakers},
+            existing_muted={s.id: s.muted for s in proj.speakers},
+        )
+    return save_project(proj)
+
+
+@app.post("/api/projects/{project_id}/diarize", response_model=ProjectData)
+def diarize_project(project_id: str, req: DiarizeRequest) -> ProjectData:
+    proj = load_project(project_id)
+    if not proj:
+        raise HTTPException(status_code=404, detail="Project not found.")
+
+    wav_path = project_dir(project_id) / "audio.wav"
+    if not wav_path.exists():
+        source_path = project_dir(project_id) / proj.source_filename
+        if source_path.exists():
+            extract_audio_wav(source_path, wav_path)
+
+    existing_labels = {s.id: s.label for s in proj.speakers}
+    tokens, speakers = diarize_tokens(
+        wav_path=wav_path,
+        tokens=proj.tokens,
+        num_speakers=req.num_speakers,
+        existing_labels=existing_labels,
+    )
+    proj.tokens = tokens
+    proj.speakers = speakers
+    return save_project(proj)
+
+
+@app.patch("/api/projects/{project_id}/speakers", response_model=ProjectData)
+def update_speakers(project_id: str, req: SpeakerUpdateRequest) -> ProjectData:
+    proj = load_project(project_id)
+    if not proj:
+        raise HTTPException(status_code=404, detail="Project not found.")
+
+    labels_map = {s.id: s.label for s in proj.speakers}
+    muted_map = {s.id: s.muted for s in proj.speakers}
+
+    for item in req.speakers:
+        if item.label is not None and item.label.strip():
+            labels_map[item.id] = item.label.strip()
+        if item.muted is not None:
+            muted_map[item.id] = item.muted
+            for tok in proj.tokens:
+                if tok.kind != "silence" and tok.speaker == item.id:
+                    if item.muted:
+                        tok.deleted = True
+                        tok.delete_reason = "manual"
+                    elif tok.delete_reason == "manual":
+                        tok.deleted = False
+                        tok.delete_reason = None
+
+    keep_segments, stats = compute_timeline(
+        proj.tokens,
+        duration=proj.media_info.duration,
+        settings=proj.settings,
+    )
+    proj.keep_segments = keep_segments
+    proj.stats = stats
+    proj.speakers = build_speaker_profiles(
+        proj.tokens,
+        existing_labels=labels_map,
+        existing_muted=muted_map,
+    )
     return save_project(proj)
 
 
@@ -205,6 +301,12 @@ def update_tokens(project_id: str, req: BulkTokenUpdateRequest) -> ProjectData:
     )
     proj.keep_segments = keep_segments
     proj.stats = stats
+    if proj.speakers:
+        proj.speakers = build_speaker_profiles(
+            proj.tokens,
+            existing_labels={s.id: s.label for s in proj.speakers},
+            existing_muted={s.id: s.muted for s in proj.speakers},
+        )
     return save_project(proj)
 
 

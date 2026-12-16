@@ -9,6 +9,16 @@ from pydantic import BaseModel, Field
 TokenKind = Literal["word", "silence", "filler"]
 DeleteReason = Literal["silence", "filler", "retake", "manual"]
 SegmentKind = Literal["speech", "speedup"]
+AsrBackend = Literal["faster-whisper", "funasr"]
+
+
+class SpeakerProfile(BaseModel):
+    id: str
+    label: str
+    color: str = "#E85D2A"
+    muted: bool = False
+    talk_seconds: float = 0.0
+    talk_percent: float = 0.0
 
 
 class MediaInfo(BaseModel):
@@ -31,6 +41,7 @@ class TranscriptToken(BaseModel):
     kind: TokenKind = "word"
     confidence: float = 1.0
     sentence_id: int = 0
+    speaker: str | None = None
     deleted: bool = False
     delete_reason: DeleteReason | None = None
     retake_group: int | None = None
@@ -89,10 +100,32 @@ class ProjectData(BaseModel):
     asr_engine: str = "faster-whisper"
     media_info: MediaInfo = Field(default_factory=MediaInfo)
     waveform: list[float] = Field(default_factory=list)
+    speakers: list[SpeakerProfile] = Field(default_factory=list)
     tokens: list[TranscriptToken] = Field(default_factory=list)
     settings: CutSettings = Field(default_factory=CutSettings)
     keep_segments: list[KeepSegment] = Field(default_factory=list)
     stats: ProjectStats = Field(default_factory=ProjectStats)
+
+
+class DiarizeRequest(BaseModel):
+    num_speakers: int | None = Field(default=None, ge=1, le=6)
+
+
+class SpeakerUpdateItem(BaseModel):
+    id: str
+    label: str | None = None
+    muted: bool | None = None
+
+
+class SpeakerUpdateRequest(BaseModel):
+    speakers: list[SpeakerUpdateItem]
+
+
+class CapabilitiesResponse(BaseModel):
+    version: str
+    ffmpeg: bool
+    cuda_available: bool
+    asr_backends: dict[str, bool]
 
 
 class ProjectSummary(BaseModel):

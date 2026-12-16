@@ -1,12 +1,16 @@
 import { useState } from "react";
-import { Loader2, RefreshCw } from "lucide-react";
-import type { CutSettings, ProjectStats } from "../types/editor";
+import { Loader2, RefreshCw, Users, Volume2, VolumeX } from "lucide-react";
+import type { CutSettings, ProjectStats, SpeakerProfile } from "../types/editor";
 
 interface SmartCutSidebarProps {
   settings: CutSettings;
   stats: ProjectStats;
+  speakers: SpeakerProfile[];
   analyzing: boolean;
+  diarizing: boolean;
   onApplySettings: (next: CutSettings) => void;
+  onDiarize: (numSpeakers?: number) => void;
+  onUpdateSpeaker: (id: string, patch: { label?: string; muted?: boolean }) => void;
 }
 
 function StudioSwitch({
@@ -38,8 +42,12 @@ function StudioSwitch({
 export function SmartCutSidebar({
   settings,
   stats,
+  speakers,
   analyzing,
+  diarizing,
   onApplySettings,
+  onDiarize,
+  onUpdateSpeaker,
 }: SmartCutSidebarProps) {
   const [draft, setDraft] = useState<CutSettings>(settings);
   const [fillerInput, setFillerInput] = useState(settings.custom_fillers.join("、"));
@@ -300,6 +308,96 @@ export function SmartCutSidebar({
                 </div>
               )}
             </div>
+          )}
+        </section>
+
+        <div className="border-t border-white/[0.06]" />
+
+        {/* Podcast Multi-Speaker Diarization Tracks */}
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="font-medium text-zinc-200 flex items-center gap-1.5">
+              <Users className="w-3.5 h-3.5 text-zinc-400" />
+              说话人轨道
+            </span>
+            <button
+              type="button"
+              onClick={() => onDiarize()}
+              disabled={diarizing}
+              className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#111214] hover:bg-[#1E2026] border border-white/[0.08] text-zinc-300 transition disabled:opacity-50 cursor-pointer"
+            >
+              {diarizing ? "分离中..." : speakers.length > 0 ? "重新分离" : "声纹分离"}
+            </button>
+          </div>
+
+          {speakers.length > 0 ? (
+            <div className="space-y-2">
+              {speakers.map((spk) => (
+                <div
+                  key={spk.id}
+                  className={`p-2 rounded-md bg-[#111214] border transition ${
+                    spk.muted ? "border-white/[0.04] opacity-55" : "border-white/[0.07]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <span
+                        className="w-2 h-2 rounded-full shrink-0"
+                        style={{ backgroundColor: spk.color }}
+                      />
+                      <input
+                        type="text"
+                        defaultValue={spk.label}
+                        onBlur={(e) => {
+                          const val = e.target.value.trim();
+                          if (val && val !== spk.label) {
+                            onUpdateSpeaker(spk.id, { label: val });
+                          }
+                        }}
+                        className="bg-transparent text-[11px] font-medium text-zinc-200 focus:outline-none focus:bg-[#16171A] rounded px-1 w-full truncate"
+                        title="点击重命名说话人"
+                      />
+                    </div>
+
+                    <span className="text-[10px] font-mono tabular-nums text-zinc-500 shrink-0">
+                      {spk.talk_percent.toFixed(0)}%
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => onUpdateSpeaker(spk.id, { muted: !spk.muted })}
+                      className={`p-1 rounded transition cursor-pointer ${
+                        spk.muted
+                          ? "text-[#E85D2A] bg-[#E85D2A]/15"
+                          : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06]"
+                      }`}
+                      title={spk.muted ? "取消静音（恢复此人片段）" : "静音此人（切除全部片段）"}
+                    >
+                      {spk.muted ? (
+                        <VolumeX className="w-3 h-3" />
+                      ) : (
+                        <Volume2 className="w-3 h-3" />
+                      )}
+                    </button>
+                  </div>
+
+                  {/* Talk-time ratio micro bar */}
+                  <div className="mt-1.5 h-1 w-full rounded-full bg-white/[0.06] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${Math.max(4, spk.talk_percent)}%`,
+                        backgroundColor: spk.color,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[11px] text-zinc-500 leading-relaxed">
+              播客或双人访谈素材可点右上角「声纹分离」，自动识别不同说话人并支持单人静音。
+            </p>
           )}
         </section>
       </div>

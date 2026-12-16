@@ -1,0 +1,129 @@
+{
+  "duration": 32.511,
+  "speaker_labels": {
+    "SPEAKER_1": "主持人",
+    "SPEAKER_2": "嘉宾 · 林夏"
+  },
+  "tokens": [
+    {
+      "id": "t_0",
+      "text": "欢迎收听本期开源技术播客，",
+      "start": 1.0,
+      "end": 2.898,
+      "sentence_id": 0,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "id": "t_1",
+      "text": "今天请到了前端架构师林夏。",
+      "start": 2.948,
+      "end": 4.704,
+      "sentence_id": 0,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "id": "t_2",
+      "text": "哈喽大家好，",
+      "start": 5.954,
+      "end": 7.11,
+      "sentence_id": 1,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "id": "t_3",
+      "text": "就是说",
+      "start": 7.19,
+      "end": 7.885,
+      "sentence_id": 1,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "id": "t_4",
+      "text": "很高兴来聊本地 AI 剪辑工作流。",
+      "start": 7.945,
+      "end": 10.736,
+      "sentence_id": 1,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "id": "t_5",
+      "text": "你平时剪双人播客，",
+      "start": 11.936,
+      "end": 13.253,
+      "sentence_id": 2,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "id": "t_6",
+      "text": "不对重来。",
+      "start": 13.373,
+      "end": 13.918,
+      "sentence_id": 2,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "id": "t_7",
+      "text": "你平时剪双人播客",
+      "start": 14.818,
+      "end": 16.117,
+      "sentence_id": 3,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "id": "t_8",
+      "text": "最头疼的环节是什么？",
+      "start": 16.167,
+      "end": 17.436,
+      "sentence_id": 3,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "id": "t_9",
+      "text": "呃",
+      "start": 18.586,
+      "end": 18.955,
+      "sentence_id": 4,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "id": "t_10",
+      "text": "主要是两路人声互相串音，",
+      "start": 19.035,
+      "end": 20.97,
+      "sentence_id": 4,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "id": "t_11",
+      "text": "还要一段段区分谁在说话并切掉废话。",
+      "start": 21.03,
+      "end": 24.118,
+      "sentence_id": 4,
+      "speaker": "SPEAKER_2"
+    },
+    {
+      "id": "t_12",
+      "text": "现在用 CutScript 的声纹分离，",
+      "start": 25.068,
+      "end": 26.987,
+      "sentence_id": 5,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "id": "t_13",
+      "text": "一键就能标出主持人和嘉宾轨道，",
+      "start": 27.037,
+      "end": 29.277,
+      "sentence_id": 5,
+      "speaker": "SPEAKER_1"
+    },
+    {
+      "id": "t_14",
+      "text": "还能直接静音单人轨道导出播客！",
+      "start": 29.327,
+      "end": 31.511,
+      "sentence_id": 5,
+      "speaker": "SPEAKER_1"
+    }
+  ]
+}

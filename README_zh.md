@@ -6,7 +6,8 @@
 
 自动识别并切除**长静音、中英文口癖、说错重录的 NG 片段**；零渲染等待实时跳切预览；一键导出防爆音 **MP4**、自动对齐 **SRT 字幕**，或无损导出 **DaVinci Resolve / Final Cut Pro (FCPXML)**、**Premiere Pro (EDL)** 与 **剪映 / CapCut 草稿工程**。
 
-[![Release](https://img.shields.io/badge/Release-v0.3.0-E85D2A.svg)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-v1.0.0-E85D2A.svg)](CHANGELOG.md)
+[![CI](https://github.com/Xiayuxuann/CutScript/actions/workflows/ci.yml/badge.svg)](https://github.com/Xiayuxuann/CutScript/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3f3f46.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3b82f6.svg)](https://www.python.org/)
 [![React 19 + TypeScript](https://img.shields.io/badge/Frontend-React%2019%20%2B%20TS-06b6d4.svg)](https://react.dev/)
@@ -50,12 +51,18 @@
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/assets/cutscript-launcher.png" alt="CutScript 工程启动器" width="100%" />
-      <p align="center"><sub><b>桌面级工程管理器</b> — 本地项目列表、Whisper 模型切换与内置演示入口</sub></p>
+      <img src="docs/assets/cutscript-podcast-preview.png" alt="CutScript 双人播客声纹分离工作台" width="100%" />
+      <p align="center"><sub><b>双人播客声纹分离</b> — 纯离线 12 维 MFCC 说话人轨道、发言占比条与单人一键静音</sub></p>
     </td>
     <td width="50%">
       <img src="docs/assets/cutscript-export-modal.png" alt="CutScript 多格式导出面板" width="100%" />
       <p align="center"><sub><b>多格式无损导出 & 音频母带</b> — 录音棚降噪 + -14 LUFS、达芬奇 FCPXML、Premiere EDL、剪映与 SRT</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2">
+      <img src="docs/assets/cutscript-launcher.png" alt="CutScript 工程启动器" width="100%" />
+      <p align="center"><sub><b>桌面级工程管理器</b> — Whisper / FunASR 双引擎切换、CUDA 自动检测、单人口播与双人播客内置 Demo</sub></p>
     </td>
   </tr>
 </table>
@@ -127,6 +134,17 @@ npm install
 ```
 
 ### 2. 启动 CutScript
+
+**方式 E — 打包为桌面端安装包（Electron `.exe` / `.dmg` / `.AppImage`）：**
+```bash
+cd desktop && npm install && npm start
+# 打包安装包：npm run build:win | npm run build:mac | npm run build:linux
+```
+
+**可选：启用阿里 FunASR / Paraformer 中文极速引擎（比 Whisper 中文快 3–5 倍）：**
+```bash
+pip install -r backend/requirements-funasr.txt
+```
 
 **方式 A — Docker Compose 一键部署（单容器，端口 8000）：**
 ```bash
@@ -243,9 +261,9 @@ pytest tests/test_pipeline.py -v
 - [x] **录屏教程专属**：无声等待片段自动 `2x–8x` 丝滑快进（支持实时快进预览、时间轴琥珀色快进轨、FCPXML `<timeMap>` 与剪映变速导出）（`v0.3.0`）
 - [x] **一键录音棚级人声降噪 + `-14 LUFS` 响度标准化**（去底噪/高通滤波/人声压缩/EBU R128 广播响度）（`v0.3.0`）
 - [x] **Docker Compose 单容器一键部署**（`Dockerfile` + `docker-compose.yml` + 生产静态资源托管）（`v0.3.0`）
-- [ ] **FunASR / Paraformer 引擎可选**：进一步提升超长中文口播识别速度与字级精度
-- [ ] **多轨播客支持**：双人声道说话人分离与自动切机位
-- [ ] **一键桌面安装包**（Tauri / Electron）
+- [x] **FunASR / Paraformer 中文极速引擎可选**（原生适配 `paraformer-zh + fsmn-vad + ct-punc` + 启动器双引擎自动探测）（`v1.0.0`）
+- [x] **多轨播客声纹分离与说话人管理**（零依赖纯离线 12 维 MFCC 声纹聚类、发言时长占比、轨道重命名/一键静音、说话人前缀 SRT 与内置双人播客 Demo）（`v1.0.0`）
+- [x] **Electron 原生桌面客户端打包**（`desktop/` 支持 Windows `.exe` / macOS `.dmg` / Linux `.AppImage`）与 GitHub Actions 自动 CI（`v1.0.0`）
 
 ---
 
