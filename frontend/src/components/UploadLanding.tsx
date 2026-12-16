@@ -55,7 +55,7 @@ export function UploadLanding({
             CutScript
           </span>
           <span className="text-[11px] font-mono text-zinc-500 ml-1">
-            v0.2.0 · Local Studio
+            v0.3.0 · Local Studio
           </span>
         </div>
 

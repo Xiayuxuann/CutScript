@@ -41,15 +41,15 @@ def _rational_time(seconds: float, fps: float) -> str:
 
 
 def _map_source_time_to_cut_time(t: float, keep_segments: list[KeepSegment]) -> float | None:
-    """Map an original source timestamp onto the compacted output timeline."""
+    """Map an original source timestamp onto the compacted output timeline (accounting for speedup clips)."""
     acc = 0.0
     for seg in keep_segments:
+        spd = max(1.0, float(getattr(seg, "speed", 1.0) or 1.0))
         if t < seg.start:
-            # Clamp slightly before segment start if within padding boundary
             return acc if (seg.start - t) <= 0.15 else None
         if seg.start <= t <= seg.end:
-            return acc + (t - seg.start)
-        acc += seg.end - seg.start
+            return acc + (t - seg.start) / spd
+        acc += (seg.end - seg.start) / spd
     return None
 
 
@@ -120,7 +120,10 @@ def build_fcpxml(project: ProjectData, source_path: Path) -> str:
     width = project.media_info.width or 1920
     height = project.media_info.height or 1080
     total_src_dur = _rational_time(project.media_info.duration, fps)
-    kept_total = sum(seg.end - seg.start for seg in project.keep_segments)
+    kept_total = sum(
+        (seg.end - seg.start) / max(1.0, float(getattr(seg, "speed", 1.0) or 1.0))
+        for seg in project.keep_segments
+    )
 
     fcpxml = ET.Element("fcpxml", version="1.10")
     resources = ET.SubElement(fcpxml, "resources")
@@ -167,18 +170,37 @@ def build_fcpxml(project: ProjectData, source_path: Path) -> str:
 
     timeline_offset = 0.0
     for idx, seg in enumerate(project.keep_segments, start=1):
-        seg_dur = max(1.0 / fps_int, seg.end - seg.start)
-        ET.SubElement(
+        spd = max(1.0, float(getattr(seg, "speed", 1.0) or 1.0))
+        src_dur = max(1.0 / fps_int, seg.end - seg.start)
+        out_dur = max(1.0 / fps_int, src_dur / spd)
+        clip_name = f"Speedup {spd:g}x #{idx:02d}" if spd > 1.05 else f"Clip {idx:02d}"
+        clip_el = ET.SubElement(
             spine,
             "asset-clip",
             ref="r2",
-            name=f"Clip {idx:02d}",
+            name=clip_name,
             offset=_rational_time(timeline_offset, fps),
             start=_rational_time(seg.start, fps),
-            duration=_rational_time(seg_dur, fps),
+            duration=_rational_time(out_dur, fps),
             format="r1",
         )
-        timeline_offset += seg_dur
+        if spd > 1.05:
+            tmap = ET.SubElement(clip_el, "timeMap")
+            ET.SubElement(
+                tmap,
+                "timept",
+                time="0s",
+                value=_rational_time(seg.start, fps),
+                interp="linear",
+            )
+            ET.SubElement(
+                tmap,
+                "timept",
+                time=_rational_time(out_dur, fps),
+                value=_rational_time(seg.end, fps),
+                interp="linear",
+            )
+        timeline_offset += out_dur
 
     ET.indent(fcpxml, space="  ")
     return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n' + ET.tostring(
@@ -215,27 +237,37 @@ def build_edl(project: ProjectData) -> str:
 def build_jianying_draft(project: ProjectData, source_path: Path) -> str:
     """Build a Jianying / CapCut-compatible draft_content.json timeline blueprint."""
     material_id = str(uuid.uuid4()).upper()
-    total_us = int(round(sum(s.end - s.start for s in project.keep_segments) * 1_000_000))
+    total_us = int(
+        round(
+            sum(
+                (s.end - s.start) / max(1.0, float(getattr(s, "speed", 1.0) or 1.0))
+                for s in project.keep_segments
+            )
+            * 1_000_000
+        )
+    )
     source_dur_us = int(round(project.media_info.duration * 1_000_000))
 
     segments = []
     cursor_us = 0
     for seg in project.keep_segments:
+        spd = max(1.0, float(getattr(seg, "speed", 1.0) or 1.0))
         src_start_us = int(round(seg.start * 1_000_000))
-        dur_us = max(40_000, int(round((seg.end - seg.start) * 1_000_000)))
+        src_dur_us = max(40_000, int(round((seg.end - seg.start) * 1_000_000)))
+        target_dur_us = max(40_000, int(round(src_dur_us / spd)))
         segments.append(
             {
                 "id": str(uuid.uuid4()).upper(),
                 "material_id": material_id,
-                "source_timerange": {"start": src_start_us, "duration": dur_us},
-                "target_timerange": {"start": cursor_us, "duration": dur_us},
-                "speed": 1.0,
-                "volume": 1.0,
+                "source_timerange": {"start": src_start_us, "duration": src_dur_us},
+                "target_timerange": {"start": cursor_us, "duration": target_dur_us},
+                "speed": spd,
+                "volume": 0.0 if spd > 1.05 else 1.0,
                 "enable_adjust": True,
                 "visible": True,
             }
         )
-        cursor_us += dur_us
+        cursor_us += target_dur_us
 
     draft = {
         "id": str(uuid.uuid4()).upper(),
@@ -279,6 +311,8 @@ def export_project(
     fmt: str,
     crossfade_ms: int = 20,
     video_crf: int = 20,
+    studio_denoise: bool = False,
+    loudness_normalize: bool = False,
 ) -> Path:
     """Export the project into the requested format and return the output file path."""
     export_dir.mkdir(parents=True, exist_ok=True)
@@ -295,6 +329,8 @@ def export_project(
             crossfade_ms=crossfade_ms,
             crf=video_crf,
             has_audio=project.media_info.has_audio,
+            studio_denoise=studio_denoise,
+            loudness_normalize=loudness_normalize,
         )
         return out_path
 

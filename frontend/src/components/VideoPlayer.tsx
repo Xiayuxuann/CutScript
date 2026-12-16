@@ -39,6 +39,8 @@ export function VideoPlayer({
   const [muted, setMuted] = useState(false);
   const [speed, setSpeed] = useState(1);
 
+  const [activeSpeedup, setActiveSpeedup] = useState<number | null>(null);
+
   const duration = mediaInfo.duration;
 
   useEffect(() => {
@@ -95,10 +97,10 @@ export function VideoPlayer({
     const t = vid.currentTime;
 
     if (skipCuts && !vid.paused && keepSegments.length > 0) {
-      const inKeep = keepSegments.some(
+      const currentSeg = keepSegments.find(
         (seg) => t >= seg.start - 0.03 && t <= seg.end + 0.02
       );
-      if (!inKeep) {
+      if (!currentSeg) {
         const nextSeg = keepSegments.find((seg) => seg.start > t);
         if (nextSeg) {
           vid.currentTime = nextSeg.start;
@@ -107,12 +109,29 @@ export function VideoPlayer({
         } else {
           vid.pause();
           setPlaying(false);
+          setActiveSpeedup(null);
+          vid.playbackRate = speed;
+          vid.muted = muted;
           const lastEnd = keepSegments[keepSegments.length - 1].end;
           vid.currentTime = lastEnd;
           onTimeUpdate(lastEnd);
           return;
         }
+      } else if (currentSeg.kind === "speedup" && currentSeg.speed > 1.05) {
+        // Real-time fast-forward during silent screen-recording waits
+        const targetRate = Math.min(8, currentSeg.speed);
+        if (vid.playbackRate !== targetRate) vid.playbackRate = targetRate;
+        if (!vid.muted) vid.muted = true;
+        if (activeSpeedup !== targetRate) setActiveSpeedup(targetRate);
+      } else {
+        if (vid.playbackRate !== speed) vid.playbackRate = speed;
+        if (vid.muted !== muted) vid.muted = muted;
+        if (activeSpeedup !== null) setActiveSpeedup(null);
       }
+    } else if (activeSpeedup !== null) {
+      vid.playbackRate = speed;
+      vid.muted = muted;
+      setActiveSpeedup(null);
     }
 
     onTimeUpdate(t);
@@ -146,9 +165,11 @@ export function VideoPlayer({
       .join("");
   })();
 
-  const isInDeletedRegion =
-    keepSegments.length > 0 &&
-    !keepSegments.some((seg) => currentTime >= seg.start && currentTime <= seg.end);
+  const currentSegment = keepSegments.find(
+    (seg) => currentTime >= seg.start && currentTime <= seg.end
+  );
+  const isInDeletedRegion = keepSegments.length > 0 && !currentSegment;
+  const isSpeedupRegion = currentSegment?.kind === "speedup" && currentSegment.speed > 1.05;
 
   return (
     <div className="w-[340px] md:w-[400px] lg:w-[440px] xl:w-[500px] border-l border-white/[0.075] bg-[#16171A] flex flex-col shrink-0 select-none">
@@ -196,6 +217,12 @@ export function VideoPlayer({
           {isInDeletedRegion && (
             <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded bg-[#E85D2A] text-white text-[10px] font-mono font-semibold tracking-wide">
               SKIPPED CUT
+            </div>
+          )}
+
+          {(activeSpeedup !== null || isSpeedupRegion) && (
+            <div className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded bg-amber-400 text-[#111214] text-[10px] font-mono font-bold tracking-wide">
+              FAST-FORWARD {(activeSpeedup ?? currentSegment?.speed ?? 4).toFixed(0)}x
             </div>
           )}
 

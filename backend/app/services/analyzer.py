@@ -312,7 +312,7 @@ def compute_timeline(
     duration: float,
     settings: CutSettings,
 ) -> tuple[list[KeepSegment], ProjectStats]:
-    """Convert non-deleted tokens into padded, merged KeepSegments and calculate savings stats."""
+    """Convert non-deleted tokens into padded, merged KeepSegments (plus optional fast-forward silences)."""
     pad = settings.padding_sec
     raw_ranges: list[tuple[float, float]] = []
 
@@ -334,7 +334,6 @@ def compute_timeline(
             continue
 
         if tok.kind == "silence":
-            # Kept silences stay exact without extra padding
             raw_ranges.append((max(0.0, tok.start), min(duration, tok.end)))
         else:
             s = max(0.0, tok.start - pad)
@@ -344,19 +343,54 @@ def compute_timeline(
 
     raw_ranges.sort(key=lambda r: (r[0], r[1]))
 
-    # Merge overlapping or nearly-touching (< 0.08s) segments to avoid choppy micro-cuts
-    merged: list[KeepSegment] = []
+    # Merge overlapping or nearly-touching (< 0.08s) speech segments
+    speech_segments: list[KeepSegment] = []
     for s, e in raw_ranges:
-        if not merged:
-            merged.append(KeepSegment(start=round(s, 3), end=round(e, 3)))
+        if not speech_segments:
+            speech_segments.append(
+                KeepSegment(start=round(s, 3), end=round(e, 3), speed=1.0, kind="speech")
+            )
             continue
-        prev = merged[-1]
+        prev = speech_segments[-1]
         if s <= prev.end + 0.08:
             prev.end = round(max(prev.end, e), 3)
         else:
-            merged.append(KeepSegment(start=round(s, 3), end=round(e, 3)))
+            speech_segments.append(
+                KeepSegment(start=round(s, 3), end=round(e, 3), speed=1.0, kind="speech")
+            )
 
-    kept_duration = round(sum(seg.end - seg.start for seg in merged), 3)
+    # Screen-recording mode: turn long deleted silences into smooth fast-forward clips
+    speedup_segments: list[KeepSegment] = []
+    if settings.speedup_long_silence and settings.speedup_factor > 1.0:
+        for tok in tokens:
+            if tok.kind == "silence" and tok.deleted and tok.delete_reason == "silence":
+                if (tok.end - tok.start) < settings.speedup_min_silence_sec:
+                    continue
+                # Subtract any overlap with padded speech segments
+                sub_start = max(0.0, tok.start)
+                sub_end = min(duration, tok.end)
+                for sp in speech_segments:
+                    if sp.end <= sub_start or sp.start >= sub_end:
+                        continue
+                    if sp.start <= sub_start < sp.end:
+                        sub_start = sp.end
+                    if sp.start < sub_end <= sp.end:
+                        sub_end = sp.start
+                if (sub_end - sub_start) >= max(0.35, settings.speedup_min_silence_sec * 0.5):
+                    speedup_segments.append(
+                        KeepSegment(
+                            start=round(sub_start, 3),
+                            end=round(sub_end, 3),
+                            speed=round(settings.speedup_factor, 2),
+                            kind="speedup",
+                        )
+                    )
+
+    merged = sorted(speech_segments + speedup_segments, key=lambda seg: (seg.start, seg.end))
+
+    kept_duration = round(
+        sum((seg.end - seg.start) / max(1.0, seg.speed) for seg in merged), 3
+    )
     orig_duration = round(max(duration, kept_duration), 3)
     saved_duration = round(max(0.0, orig_duration - kept_duration), 3)
     saved_percent = round((saved_duration / orig_duration * 100.0), 1) if orig_duration > 0 else 0.0
@@ -367,6 +401,7 @@ def compute_timeline(
         saved_duration=saved_duration,
         saved_percent=saved_percent,
         silence_cuts=silence_cuts,
+        speedup_segments=len(speedup_segments),
         filler_cuts=filler_cuts,
         retake_cuts=retake_cuts,
         manual_cuts=manual_cuts,

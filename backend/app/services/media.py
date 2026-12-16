@@ -232,8 +232,10 @@ def render_cut_video(
     crossfade_ms: int = 20,
     crf: int = 20,
     has_audio: bool = True,
+    studio_denoise: bool = False,
+    loudness_normalize: bool = False,
 ) -> Path:
-    """Render a smoothly stitched MP4 containing only kept segments with anti-click audio fades."""
+    """Render a smoothly stitched MP4 supporting anti-click fades, fast-forward waits, and studio audio mastering."""
     if not keep_segments:
         raise ValueError("No kept segments to export.")
 
@@ -248,28 +250,63 @@ def render_cut_video(
         start = max(0.0, seg.start)
         end = max(start + 0.04, seg.end)
         dur = end - start
+        speed = max(1.0, float(getattr(seg, "speed", 1.0) or 1.0))
 
-        filter_parts.append(
-            f"[0:v]trim=start={start:.4f}:end={end:.4f},setpts=PTS-STARTPTS[v{idx}]"
-        )
-        if has_audio:
-            seg_fade = min(fade_sec, dur / 4.0)
-            audio_chain = f"[0:a]atrim=start={start:.4f}:end={end:.4f},asetpts=PTS-STARTPTS"
-            if seg_fade >= 0.004:
-                fade_out_start = max(0.0, dur - seg_fade)
-                audio_chain += (
-                    f",afade=t=in:st=0:d={seg_fade:.4f}"
-                    f",afade=t=out:st={fade_out_start:.4f}:d={seg_fade:.4f}"
+        if speed > 1.05:
+            out_dur = max(0.05, dur / speed)
+            filter_parts.append(
+                f"[0:v]trim=start={start:.4f}:end={end:.4f},setpts=(PTS-STARTPTS)/{speed:.4f}[v{idx}]"
+            )
+            if has_audio:
+                # Emit exact-length muted audio segment for crisp A/V sync during fast-forward waits
+                a_end = start + out_dur
+                filter_parts.append(
+                    f"[0:a]atrim=start={start:.4f}:end={a_end:.4f},asetpts=PTS-STARTPTS,volume=0[a{idx}]"
                 )
-            audio_chain += f"[a{idx}]"
-            filter_parts.append(audio_chain)
-            concat_inputs.append(f"[v{idx}][a{idx}]")
+                concat_inputs.append(f"[v{idx}][a{idx}]")
+            else:
+                concat_inputs.append(f"[v{idx}]")
         else:
-            concat_inputs.append(f"[v{idx}]")
+            filter_parts.append(
+                f"[0:v]trim=start={start:.4f}:end={end:.4f},setpts=PTS-STARTPTS[v{idx}]"
+            )
+            if has_audio:
+                seg_fade = min(fade_sec, dur / 4.0)
+                audio_chain = f"[0:a]atrim=start={start:.4f}:end={end:.4f},asetpts=PTS-STARTPTS"
+                if seg_fade >= 0.004:
+                    fade_out_start = max(0.0, dur - seg_fade)
+                    audio_chain += (
+                        f",afade=t=in:st=0:d={seg_fade:.4f}"
+                        f",afade=t=out:st={fade_out_start:.4f}:d={seg_fade:.4f}"
+                    )
+                audio_chain += f"[a{idx}]"
+                filter_parts.append(audio_chain)
+                concat_inputs.append(f"[v{idx}][a{idx}]")
+            else:
+                concat_inputs.append(f"[v{idx}]")
 
     n = len(keep_segments)
+    audio_map = "[outa]"
     if has_audio:
-        filter_parts.append(f"{''.join(concat_inputs)}concat=n={n}:v=1:a=1[outv][outa]")
+        filter_parts.append(f"{''.join(concat_inputs)}concat=n={n}:v=1:a=1[raw_a_v][raw_a]")
+        # Rename outputs cleanly: concat outputs video then audio
+        filter_parts[-1] = f"{''.join(concat_inputs)}concat=n={n}:v=1:a=1[outv][raw_a]"
+
+        master_chain: list[str] = []
+        if studio_denoise:
+            # Broadcast studio voice cleanup: rumble high-pass + FFT denoise + gentle vocal compressor
+            master_chain.append(
+                "highpass=f=85,afftdn=nf=-25:nt=w,acompressor=threshold=-18dB:ratio=3:attack=10:release=120:makeup=2"
+            )
+        if loudness_normalize:
+            # Broadcast / YouTube / Bilibili standard loudness (-14 LUFS)
+            master_chain.append("loudnorm=I=-14:TP=-1.5:LRA=11")
+
+        if master_chain:
+            filter_parts.append(f"[raw_a]{','.join(master_chain)}[outa]")
+            audio_map = "[outa]"
+        else:
+            audio_map = "[raw_a]"
     else:
         filter_parts.append(f"{''.join(concat_inputs)}concat=n={n}:v=1:a=0[outv]")
 
@@ -289,7 +326,7 @@ def render_cut_video(
         "[outv]",
     ]
     if has_audio:
-        cmd.extend(["-map", "[outa]", "-c:a", "aac", "-b:a", "192k"])
+        cmd.extend(["-map", audio_map, "-c:a", "aac", "-b:a", "192k"])
 
     cmd.extend(
         [

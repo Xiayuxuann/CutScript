@@ -144,6 +144,73 @@ export function SmartCutSidebar({
                   className="studio-slider"
                 />
               </div>
+
+              {/* Screen-Recording Mode: Fast-Forward Long Silent Waits */}
+              <div className="pt-1 space-y-2.5">
+                <div className="flex items-center justify-between px-2.5 py-2 rounded-md bg-[#111214] border border-white/[0.06]">
+                  <div>
+                    <div className="text-[11px] font-medium text-zinc-200">
+                      录屏等待自动快进
+                    </div>
+                    <div className="text-[10px] text-zinc-500">
+                      长静音不硬切，丝滑倍速快进
+                    </div>
+                  </div>
+                  <StudioSwitch
+                    checked={draft.speedup_long_silence}
+                    onChange={(v) => update("speedup_long_silence", v)}
+                  />
+                </div>
+
+                {draft.speedup_long_silence && (
+                  <div className="space-y-2.5 p-2.5 rounded-md bg-[#111214] border border-white/[0.06]">
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[10px] text-zinc-400">
+                        <span>快进倍速</span>
+                        <span className="font-mono text-amber-300">
+                          {draft.speedup_factor.toFixed(0)}x
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-1">
+                        {[2, 4, 6, 8].map((spd) => (
+                          <button
+                            key={spd}
+                            type="button"
+                            onClick={() => update("speedup_factor", spd)}
+                            className={`h-6 rounded text-[11px] font-mono transition cursor-pointer ${
+                              draft.speedup_factor === spd
+                                ? "bg-[#E85D2A] text-white font-semibold"
+                                : "bg-[#16171A] text-zinc-400 hover:text-zinc-200 border border-white/[0.07]"
+                            }`}
+                          >
+                            {spd}x
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[10px] text-zinc-400">
+                        <span>触发快进最短停顿</span>
+                        <span className="font-mono tabular-nums text-zinc-200">
+                          {draft.speedup_min_silence_sec.toFixed(1)}s
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.6}
+                        max={4.0}
+                        step={0.1}
+                        value={draft.speedup_min_silence_sec}
+                        onChange={(e) =>
+                          update("speedup_min_silence_sec", Number(e.target.value))
+                        }
+                        className="studio-slider"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </section>

@@ -85,7 +85,9 @@ export async function exportProjectFile(
   projectId: string,
   format: ExportFormat,
   crossfadeMs = 20,
-  videoCrf = 20
+  videoCrf = 20,
+  studioDenoise = false,
+  loudnessNormalize = false
 ): Promise<ExportResponse> {
   const res = await fetch(`/api/projects/${projectId}/export`, {
     method: "POST",
@@ -94,6 +96,8 @@ export async function exportProjectFile(
       format,
       crossfade_ms: crossfadeMs,
       video_crf: videoCrf,
+      studio_denoise: studioDenoise,
+      loudness_normalize: loudnessNormalize,
     }),
   });
   return handleResponse<ExportResponse>(res);

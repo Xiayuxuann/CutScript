@@ -1,0 +1,16 @@
+services:
+  cutscript:
+    build: .
+    container_name: cutscript
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - whisper_cache:/root/.cache/huggingface
+    environment:
+      - CUTSCRIPT_WHISPER_MODEL=small
+      - CUTSCRIPT_DEVICE=auto
+    restart: unless-stopped
+
+volumes:
+  whisper_cache:

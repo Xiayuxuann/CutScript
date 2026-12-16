@@ -55,6 +55,8 @@ export function ExportModal({ project, onClose }: ExportModalProps) {
   const [selected, setSelected] = useState<ExportFormat>("mp4");
   const [crossfadeMs, setCrossfadeMs] = useState(20);
   const [videoCrf, setVideoCrf] = useState(20);
+  const [studioDenoise, setStudioDenoise] = useState(true);
+  const [loudnessNormalize, setLoudnessNormalize] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [result, setResult] = useState<ExportResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +66,14 @@ export function ExportModal({ project, onClose }: ExportModalProps) {
     setError(null);
     setResult(null);
     try {
-      const res = await exportProjectFile(project.id, selected, crossfadeMs, videoCrf);
+      const res = await exportProjectFile(
+        project.id,
+        selected,
+        crossfadeMs,
+        videoCrf,
+        studioDenoise,
+        loudnessNormalize
+      );
       setResult(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "导出失败");
@@ -134,37 +143,81 @@ export function ExportModal({ project, onClose }: ExportModalProps) {
           </div>
 
           {selected === "mp4" && (
-            <div className="grid grid-cols-2 gap-4 p-3.5 rounded-lg bg-[#111214] border border-white/[0.07] text-[11px]">
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-zinc-400">
-                  <span>接缝音频淡化</span>
-                  <span className="font-mono tabular-nums text-zinc-200">{crossfadeMs}ms</span>
+            <div className="space-y-3 p-3.5 rounded-lg bg-[#111214] border border-white/[0.07] text-[11px]">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-zinc-400">
+                    <span>接缝音频淡化</span>
+                    <span className="font-mono tabular-nums text-zinc-200">{crossfadeMs}ms</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={60}
+                    step={5}
+                    value={crossfadeMs}
+                    onChange={(e) => setCrossfadeMs(Number(e.target.value))}
+                    className="studio-slider"
+                  />
                 </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={60}
-                  step={5}
-                  value={crossfadeMs}
-                  onChange={(e) => setCrossfadeMs(Number(e.target.value))}
-                  className="studio-slider"
-                />
+
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-zinc-400">
+                    <span>编码质量 (CRF)</span>
+                    <span className="font-mono tabular-nums text-zinc-200">{videoCrf}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={16}
+                    max={28}
+                    step={1}
+                    value={videoCrf}
+                    onChange={(e) => setVideoCrf(Number(e.target.value))}
+                    className="studio-slider"
+                  />
+                </div>
               </div>
 
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-zinc-400">
-                  <span>编码质量 (CRF)</span>
-                  <span className="font-mono tabular-nums text-zinc-200">{videoCrf}</span>
-                </div>
-                <input
-                  type="range"
-                  min={16}
-                  max={28}
-                  step={1}
-                  value={videoCrf}
-                  onChange={(e) => setVideoCrf(Number(e.target.value))}
-                  className="studio-slider"
-                />
+              <div className="border-t border-white/[0.06] pt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setStudioDenoise((v) => !v)}
+                  className={`flex items-center justify-between px-2.5 py-2 rounded-md border text-left transition cursor-pointer ${
+                    studioDenoise
+                      ? "bg-[#191B20] border-[#E85D2A]/45 text-zinc-100"
+                      : "bg-[#16171A] border-white/[0.07] text-zinc-400"
+                  }`}
+                >
+                  <div>
+                    <div className="font-medium text-[11px]">录音棚人声降噪</div>
+                    <div className="text-[10px] text-zinc-500">去底噪 + 人声压缩</div>
+                  </div>
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      studioDenoise ? "bg-[#E85D2A]" : "bg-zinc-600"
+                    }`}
+                  />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setLoudnessNormalize((v) => !v)}
+                  className={`flex items-center justify-between px-2.5 py-2 rounded-md border text-left transition cursor-pointer ${
+                    loudnessNormalize
+                      ? "bg-[#191B20] border-emerald-500/40 text-zinc-100"
+                      : "bg-[#16171A] border-white/[0.07] text-zinc-400"
+                  }`}
+                >
+                  <div>
+                    <div className="font-medium text-[11px]">响度标准化 (-14 LUFS)</div>
+                    <div className="text-[10px] text-zinc-500">B站 / YouTube 广播标准</div>
+                  </div>
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      loudnessNormalize ? "bg-emerald-400" : "bg-zinc-600"
+                    }`}
+                  />
+                </button>
               </div>
             </div>
           )}

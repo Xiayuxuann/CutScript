@@ -77,24 +77,32 @@ export function WaveformTimeline({
     ctx.fillStyle = "#0F1012";
     ctx.fillRect(0, trackY, w, trackH);
 
-    // 3. Kept Clip Blocks (Authentic NLE clip styling)
+    // 3. Kept Clip Blocks (Speech clips = emerald rail, Speedup clips = amber rail + badge)
     for (const seg of keepSegments) {
       const x0 = (seg.start / duration) * w;
       const x1 = (seg.end / duration) * w;
       const segW = Math.max(1.5, x1 - x0);
+      const isSpeedup = seg.kind === "speedup" && seg.speed > 1.05;
 
       // Subtle elevated slate clip body
-      ctx.fillStyle = "#1C1F25";
+      ctx.fillStyle = isSpeedup ? "rgba(251, 191, 36, 0.11)" : "#1C1F25";
       ctx.fillRect(x0, trackY + 3, segW, trackH - 6);
 
       // Crisp clip boundary hairlines
-      ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+      ctx.fillStyle = isSpeedup ? "rgba(251, 191, 36, 0.35)" : "rgba(255, 255, 255, 0.14)";
       ctx.fillRect(x0, trackY + 3, 1, trackH - 6);
       ctx.fillRect(x0 + segW - 1, trackY + 3, 1, trackH - 6);
 
-      // Muted emerald top clip rail
-      ctx.fillStyle = "#34D399";
+      // Top clip rail
+      ctx.fillStyle = isSpeedup ? "#FBBF24" : "#34D399";
       ctx.fillRect(x0, trackY + 3, segW, 2);
+
+      // Speedup micro-label when segment is wide enough
+      if (isSpeedup && segW >= 24) {
+        ctx.fillStyle = "#FCD34D";
+        ctx.font = 'bold 9px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+        ctx.fillText(`${Math.round(seg.speed)}x`, x0 + 4, trackY + 8);
+      }
     }
 
     // 4. Center Zero-Line & Waveform Bars
@@ -143,6 +151,9 @@ export function WaveformTimeline({
     return ratio * duration;
   };
 
+  const speedupCount = keepSegments.filter((s) => s.kind === "speedup").length;
+  const speechCount = keepSegments.length - speedupCount;
+
   return (
     <div className="h-28 overflow-hidden border-t border-white/[0.075] bg-[#16171A] flex flex-col shrink-0 select-none">
       {/* Slim Timeline Track Header */}
@@ -153,8 +164,14 @@ export function WaveformTimeline({
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="w-2 h-0.5 bg-emerald-400" />
-            {keepSegments.length} CLIPS KEPT
+            {speechCount} CLIPS
           </span>
+          {speedupCount > 0 && (
+            <span className="inline-flex items-center gap-1 text-amber-300">
+              <span className="w-2 h-0.5 bg-amber-400" />
+              {speedupCount} FAST-FWD
+            </span>
+          )}
         </div>
 
         <div className="tabular-nums text-zinc-400">

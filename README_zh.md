@@ -6,7 +6,7 @@
 
 自动识别并切除**长静音、中英文口癖、说错重录的 NG 片段**；零渲染等待实时跳切预览；一键导出防爆音 **MP4**、自动对齐 **SRT 字幕**，或无损导出 **DaVinci Resolve / Final Cut Pro (FCPXML)**、**Premiere Pro (EDL)** 与 **剪映 / CapCut 草稿工程**。
 
-[![Release](https://img.shields.io/badge/Release-v0.2.0-E85D2A.svg)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-v0.3.0-E85D2A.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3f3f46.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3b82f6.svg)](https://www.python.org/)
 [![React 19 + TypeScript](https://img.shields.io/badge/Frontend-React%2019%20%2B%20TS-06b6d4.svg)](https://react.dev/)
@@ -55,7 +55,7 @@
     </td>
     <td width="50%">
       <img src="docs/assets/cutscript-export-modal.png" alt="CutScript 多格式导出面板" width="100%" />
-      <p align="center"><sub><b>多格式无损导出</b> — 防爆音 MP4、达芬奇 FCPXML、Premiere EDL、剪映与 SRT</sub></p>
+      <p align="center"><sub><b>多格式无损导出 & 音频母带</b> — 录音棚降噪 + -14 LUFS、达芬奇 FCPXML、Premiere EDL、剪映与 SRT</sub></p>
     </td>
   </tr>
 </table>
@@ -128,17 +128,23 @@ npm install
 
 ### 2. 启动 CutScript
 
-**方式 A — Windows 一键启动脚本（推荐）：**
+**方式 A — Docker Compose 一键部署（单容器，端口 8000）：**
+```bash
+docker compose up -d --build
+# 浏览器打开 http://localhost:8000
+```
+
+**方式 B — Windows 一键启动脚本（本地开发/GPU 推荐）：**
 ```powershell
 .\start.ps1
 ```
 
-**方式 B — macOS / Linux 一键启动：**
+**方式 C — macOS / Linux 一键启动：**
 ```bash
 chmod +x start.sh && ./start.sh
 ```
 
-**方式 C — 手动分终端启动：**
+**方式 D — 手动分终端启动：**
 ```bash
 # 终端 1：启动 FastAPI 后端（端口 8000）
 cd backend && uvicorn app.main:app --reload --port 8000
@@ -234,10 +240,12 @@ pytest tests/test_pipeline.py -v
 - [x] 专业非编视觉工作台 + 无框流式文稿 + 时间码标尺波形轨
 - [x] 内置真实神经网络人声口播演示素材与生成脚本（`v0.2.0`）
 - [x] 导出防爆音 MP4、重映射 SRT、FCPXML 1.10、EDL、剪映草稿 JSON
-- [ ] **录屏教程专属**：无声静止等待画面自动 4x–8x 丝滑快进
-- [ ] **一键录音棚级人声降噪**：集成本地降噪与响度标准化（`-14 LUFS`）
+- [x] **录屏教程专属**：无声等待片段自动 `2x–8x` 丝滑快进（支持实时快进预览、时间轴琥珀色快进轨、FCPXML `<timeMap>` 与剪映变速导出）（`v0.3.0`）
+- [x] **一键录音棚级人声降噪 + `-14 LUFS` 响度标准化**（去底噪/高通滤波/人声压缩/EBU R128 广播响度）（`v0.3.0`）
+- [x] **Docker Compose 单容器一键部署**（`Dockerfile` + `docker-compose.yml` + 生产静态资源托管）（`v0.3.0`）
 - [ ] **FunASR / Paraformer 引擎可选**：进一步提升超长中文口播识别速度与字级精度
-- [ ] **一键桌面安装包**（Tauri / Electron）与 Docker Compose 镜像
+- [ ] **多轨播客支持**：双人声道说话人分离与自动切机位
+- [ ] **一键桌面安装包**（Tauri / Electron）
 
 ---
 

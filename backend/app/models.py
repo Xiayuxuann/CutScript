@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 TokenKind = Literal["word", "silence", "filler"]
 DeleteReason = Literal["silence", "filler", "retake", "manual"]
+SegmentKind = Literal["speech", "speedup"]
 
 
 class MediaInfo(BaseModel):
@@ -36,10 +37,12 @@ class TranscriptToken(BaseModel):
 
 
 class KeepSegment(BaseModel):
-    """Contiguous kept media range after padding & merging."""
+    """Contiguous kept media range after padding & merging (supports fast-forward speedup)."""
 
     start: float
     end: float
+    speed: float = 1.0
+    kind: SegmentKind = "speech"
 
 
 class CutSettings(BaseModel):
@@ -47,6 +50,10 @@ class CutSettings(BaseModel):
     silence_threshold_sec: float = Field(default=0.6, ge=0.15, le=5.0)
     silence_db_threshold: float = Field(default=-35.0, ge=-60.0, le=-10.0)
     padding_sec: float = Field(default=0.12, ge=0.0, le=0.5)
+    # Screen-recording mode: speed up long silent waits instead of hard-cutting them
+    speedup_long_silence: bool = False
+    speedup_min_silence_sec: float = Field(default=1.2, ge=0.5, le=10.0)
+    speedup_factor: float = Field(default=4.0, ge=2.0, le=8.0)
     remove_fillers: bool = True
     custom_fillers: list[str] = Field(default_factory=list)
     remove_retakes: bool = True
@@ -63,6 +70,7 @@ class ProjectStats(BaseModel):
     saved_duration: float = 0.0
     saved_percent: float = 0.0
     silence_cuts: int = 0
+    speedup_segments: int = 0
     filler_cuts: int = 0
     retake_cuts: int = 0
     manual_cuts: int = 0
@@ -115,6 +123,8 @@ class ExportRequest(BaseModel):
     format: Literal["mp4", "srt", "fcpxml", "edl", "jianying"] = "mp4"
     crossfade_ms: int = Field(default=20, ge=0, le=100)
     video_crf: int = Field(default=20, ge=14, le=32)
+    studio_denoise: bool = False
+    loudness_normalize: bool = False
 
 
 class ExportResponse(BaseModel):

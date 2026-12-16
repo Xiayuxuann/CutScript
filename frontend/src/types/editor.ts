@@ -1,5 +1,6 @@
 export type TokenKind = "word" | "silence" | "filler";
 export type DeleteReason = "silence" | "filler" | "retake" | "manual";
+export type SegmentKind = "speech" | "speedup";
 
 export interface MediaInfo {
   duration: number;
@@ -27,6 +28,8 @@ export interface TranscriptToken {
 export interface KeepSegment {
   start: number;
   end: number;
+  speed: number;
+  kind: SegmentKind;
 }
 
 export interface CutSettings {
@@ -34,6 +37,9 @@ export interface CutSettings {
   silence_threshold_sec: number;
   silence_db_threshold: number;
   padding_sec: number;
+  speedup_long_silence: boolean;
+  speedup_min_silence_sec: number;
+  speedup_factor: number;
   remove_fillers: boolean;
   custom_fillers: string[];
   remove_retakes: boolean;
@@ -49,6 +55,7 @@ export interface ProjectStats {
   saved_duration: number;
   saved_percent: number;
   silence_cuts: number;
+  speedup_segments: number;
   filler_cuts: number;
   retake_cuts: number;
   manual_cuts: number;

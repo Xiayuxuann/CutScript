@@ -6,7 +6,7 @@
 
 Auto-remove silences, filler words, and aborted bad takes (NG retakes), preview cuts in real time with zero rendering wait, and export to **MP4**, **remapped SRT**, **DaVinci Resolve / Final Cut Pro (FCPXML)**, **Premiere Pro (EDL)**, or **Jianying / CapCut Draft**.
 
-[![Release](https://img.shields.io/badge/Release-v0.2.0-E85D2A.svg)](CHANGELOG.md)
+[![Release](https://img.shields.io/badge/Release-v0.3.0-E85D2A.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-3f3f46.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3b82f6.svg)](https://www.python.org/)
 [![React 19 + TypeScript](https://img.shields.io/badge/Frontend-React%2019%20%2B%20TS-06b6d4.svg)](https://react.dev/)
@@ -52,7 +52,7 @@ Commercial tools charge **$15–$30/month**, cap monthly hours, and upload your 
     </td>
     <td width="50%">
       <img src="docs/assets/cutscript-export-modal.png" alt="CutScript Multi-Format Export Modal" width="100%" />
-      <p align="center"><sub><b>Multi-Format Export</b> — Anti-click MP4, DaVinci FCPXML, Premiere EDL, CapCut JSON & SRT</sub></p>
+      <p align="center"><sub><b>Multi-Format Export & Audio Mastering</b> — MP4 with Studio Denoise & -14 LUFS, FCPXML, EDL, CapCut & SRT</sub></p>
     </td>
   </tr>
 </table>
@@ -116,6 +116,12 @@ npm install
 ```
 
 ### 2. Run CutScript
+
+**Docker Compose (single-container, port 8000):**
+```bash
+docker compose up -d --build
+# Open http://localhost:8000
+```
 
 **Windows PowerShell (one-click):**
 ```powershell
@@ -182,10 +188,12 @@ In the left Inspector sidebar, enable <b>LLM Semantic Enhancement</b>, set Base 
 - [x] Pro-NLE editorial script editor, cinema reference monitor & timecode ruler waveform
 - [x] Real neural-voiced studio presentation built-in demo (`v0.2.0`)
 - [x] Export to MP4 (anti-click audio fade), remapped SRT, FCPXML 1.10, CMX 3600 EDL, Jianying JSON
-- [ ] Screen-recording static-frame auto-speedup (4x–8x fast-forward during silent builds/waits)
-- [ ] Local studio voice denoising & loudness normalization (`-14 LUFS`)
+- [x] Screen-recording silent-wait auto-speedup (`2x–8x` live preview, amber NLE timeline clips, FFmpeg `setpts`, FCPXML `<timeMap>` & CapCut speed export) (`v0.3.0`)
+- [x] One-click Studio Voice Denoise & `-14 LUFS` broadcast loudness normalization (`v0.3.0`)
+- [x] Single-container `Dockerfile` + `docker-compose.yml` deployment (`v0.3.0`)
 - [ ] FunASR / Paraformer native backend option for ultra-fast Chinese ASR
-- [ ] One-click desktop installer (Tauri / Electron) & Docker Compose image
+- [ ] Multi-track podcast speaker diarization & auto camera switching
+- [ ] Native desktop installer (Tauri / Electron)
 
 ---
 

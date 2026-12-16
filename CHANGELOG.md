@@ -2,6 +2,21 @@
 
 All notable changes to **CutScript** will be documented in this file.
 
+## [v0.3.0] - 2026-12-16
+
+### Added
+- **Screen-Recording Silent-Wait Auto-Speedup (2x–8x)**:
+  - New Inspector toggle ("录屏等待自动快进") with `2x / 4x / 6x / 8x` speed selector and minimum wait duration slider.
+  - Live Virtual-EDL player automatically boosts `playbackRate`, mutes silent waiting audio, and shows a `FAST-FORWARD 4x` monitor HUD during speedup spans.
+  - NLE Timeline displays amber `4x` fast-forward blocks alongside green speech clips (`5 CLIPS · 4 FAST-FWD`).
+  - Full multi-format speedup export: FFmpeg `setpts` MP4 rendering, speed-adjusted SRT timestamp remapping, DaVinci/FCP `FCPXML <timeMap>` nodes, and Jianying/CapCut `speed` segments.
+- **One-Click Studio Voice Enhancement & `-14 LUFS` Loudness Normalization**:
+  - Added **Studio Voice Denoise** (`highpass` + `afftdn` spectral noise reduction + vocal dynamic compressor) and **Broadcast Loudness Normalization** (`loudnorm=I=-14:TP=-1.5:LRA=11`) directly in the MP4 Export Modal.
+- **Docker Compose Single-Container Deployment**:
+  - Added multi-stage `Dockerfile`, `docker-compose.yml`, `.dockerignore`, and FastAPI static hosting for `frontend/dist` so CutScript launches cleanly on port `8000` with `docker compose up -d`.
+- **Expanded Automated Test Coverage**:
+  - Added `test_screen_recording_speedup_and_studio_audio_mastering` validating speedup timeline math, FCPXML `<timeMap>`, Jianying speed JSON, and real FFmpeg fast-forward + denoised `-14 LUFS` MP4 rendering.
+
 ## [v0.2.0] - 2026-12-16
 
 ### Added

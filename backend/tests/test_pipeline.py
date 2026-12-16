@@ -115,3 +115,60 @@ def test_demo_project_and_all_export_formats(tmp_path):
         assert mp4_path.stat().st_size > 10_000
     finally:
         delete_project(project.id)
+
+
+def test_screen_recording_speedup_and_studio_audio_mastering(tmp_path):
+    project = create_demo_project()
+    try:
+        settings = CutSettings(
+            remove_silence=True,
+            silence_threshold_sec=0.6,
+            speedup_long_silence=True,
+            speedup_min_silence_sec=1.0,
+            speedup_factor=4.0,
+            remove_fillers=True,
+            remove_retakes=True,
+        )
+        tokens, keep_segments, stats = analyze_tokens(
+            project.tokens,
+            duration=project.media_info.duration,
+            settings=settings,
+            preserve_manual=False,
+        )
+        project.tokens = tokens
+        project.keep_segments = keep_segments
+        project.settings = settings
+        project.stats = stats
+
+        # Verify fast-forward segments were created for long silent waits
+        speedup_segs = [s for s in keep_segments if s.kind == "speedup"]
+        assert len(speedup_segs) >= 2
+        assert stats.speedup_segments == len(speedup_segs)
+        assert all(s.speed == 4.0 for s in speedup_segs)
+
+        source_path = project_dir(project.id) / project.source_filename
+
+        # Verify FCPXML emits <timeMap> speed nodes for fast-forward clips
+        fcpxml_text = build_fcpxml(project, source_path)
+        assert "<timeMap>" in fcpxml_text
+
+        # Verify Jianying JSON emits 4.0x speed + muted volume for speedup clips
+        jy_data = json.loads(build_jianying_draft(project, source_path))
+        jy_speeds = [seg["speed"] for seg in jy_data["tracks"][0]["segments"]]
+        assert 4.0 in jy_speeds
+
+        # Verify real FFmpeg renders fast-forward + studio denoise + -14 LUFS loudnorm MP4
+        mastered_mp4 = export_project(
+            project=project,
+            source_path=source_path,
+            export_dir=tmp_path,
+            fmt="mp4",
+            crossfade_ms=20,
+            video_crf=26,
+            studio_denoise=True,
+            loudness_normalize=True,
+        )
+        assert mastered_mp4.exists()
+        assert mastered_mp4.stat().st_size > 10_000
+    finally:
+        delete_project(project.id)

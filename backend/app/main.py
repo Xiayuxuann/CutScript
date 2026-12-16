@@ -10,8 +10,9 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
-from app.config import get_ffmpeg_exe
+from app.config import BASE_DIR, get_ffmpeg_exe
 from app.models import (
     AnalyzeRequest,
     BulkTokenUpdateRequest,
@@ -37,7 +38,7 @@ from app.services.transcriber import transcribe_audio
 app = FastAPI(
     title="CutScript API",
     description="Open-source local AI rough-cut video editor backend.",
-    version="0.2.0",
+    version="0.3.0",
 )
 
 app.add_middleware(
@@ -228,6 +229,8 @@ def export_project_endpoint(project_id: str, req: ExportRequest) -> ExportRespon
             fmt=req.format,
             crossfade_ms=req.crossfade_ms,
             video_crf=req.video_crf,
+            studio_denoise=req.studio_denoise,
+            loudness_normalize=req.loudness_normalize,
         )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Export failed: {exc}") from exc
@@ -248,3 +251,9 @@ def download_export(project_id: str, filename: str):
     if not target.exists():
         raise HTTPException(status_code=404, detail="Export file not found.")
     return FileResponse(target, filename=safe_name)
+
+
+# Production / Docker mode: serve built frontend/dist when present
+_FRONTEND_DIST = BASE_DIR / "frontend" / "dist"
+if _FRONTEND_DIST.exists() and (_FRONTEND_DIST / "index.html").exists():
+    app.mount("/", StaticFiles(directory=str(_FRONTEND_DIST), html=True), name="frontend")
