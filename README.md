@@ -6,16 +6,17 @@
 
 Auto-remove silences, filler words, and aborted bad takes (NG retakes), preview cuts in real time with zero rendering wait, and export to **MP4**, **remapped SRT**, **DaVinci Resolve / Final Cut Pro (FCPXML)**, **Premiere Pro (EDL)**, or **Jianying / CapCut Draft**.
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-violet.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
-[![React 19 + TypeScript](https://img.shields.io/badge/Frontend-React%2019%20%2B%20TS-61dafb.svg)](https://react.dev/)
+[![Release](https://img.shields.io/badge/Release-v0.2.0-E85D2A.svg)](CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-3f3f46.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3b82f6.svg)](https://www.python.org/)
+[![React 19 + TypeScript](https://img.shields.io/badge/Frontend-React%2019%20%2B%20TS-06b6d4.svg)](https://react.dev/)
 [![Local First](https://img.shields.io/badge/Privacy-100%25%20Local--First-10b981.svg)](#)
 
-[**English**](README.md) · [**简体中文**](README_zh.md) · [**Quick Start**](#-quick-start) · [**Roadmap**](#-roadmap)
+[**English**](README.md) · [**简体中文**](README_zh.md) · [**Quick Start**](#-quick-start) · [**Visual Tour**](#-visual-tour) · [**Changelog**](CHANGELOG.md) · [**Contributing**](CONTRIBUTING.md)
 
 <br />
 
-<img src="docs/assets/cutscript-studio-preview.png" alt="CutScript Studio Editor Preview" width="100%" />
+<img src="docs/assets/cutscript-studio-preview.png" alt="CutScript Pro-NLE Studio Editor Preview" width="100%" />
 
 </div>
 
@@ -31,7 +32,7 @@ Commercial tools charge **$15–$30/month**, cap monthly hours, and upload your 
 | :--- | :---: | :---: | :---: |
 | **Price** | **Free forever (MIT)** | $15–$30 / month | Free |
 | **100% Local & Private** | ✅ Local Whisper + FFmpeg | ❌ Cloud upload | ✅ |
-| **Document-Style Visual UI** | ✅ Click/strike words to cut | ✅ | ❌ CLI only |
+| **Pro-NLE Document UI** | ✅ Editorial script + NLE timeline | ✅ | ❌ CLI only |
 | **Silence Removal + Breath Padding** | ✅ Adjustable + Snap padding | ✅ | ✅ |
 | **Filler Word Cleanup (EN + ZH)** | ✅ Built-in + Custom list | ✅ (weak on ZH) | ❌ |
 | **Bad-Take / NG Retake Detection** | ✅ Offline heuristic + Optional LLM | ✅ Paid only | ❌ |
@@ -41,22 +42,55 @@ Commercial tools charge **$15–$30/month**, cap monthly hours, and upload your 
 
 ---
 
-## ✨ Key Features
+## 📸 Visual Tour
 
-- **🎙️ Local Word-Level Transcription**: Powered by [`faster-whisper`](https://github.com/SYSTRAN/faster-whisper) with Silero VAD and automatic CUDA GPU acceleration (falls back cleanly to CPU).
-- **🧠 3-in-1 Smart Rough-Cut Engine**:
-  1. **Long Silence Removal** with configurable minimum gap and breath-preserving **padding** (`0–350ms`).
-  2. **Filler Word Detection** for both Chinese (`嗯、啊、呃、就是说...`) and English (`um, uh, like, you know...`) plus custom phrases.
-  3. **NG / Bad-Take Detection** — automatically detects stumbled/restarted takes offline via prefix & similarity analysis, with optional **Ollama / DeepSeek / OpenAI-compatible LLM** semantic refinement.
-- **📝 Edit Video Like a Document**: Color-coded interactive transcript (`Silence`, `Filler`, `NG Retake`). Click any word to seek, double-click or right-click to cut/restore, or toggle whole sentences with full `Ctrl+Z` / `Ctrl+Y` Undo/Redo.
-- **⚡ Real-Time Skip-Cut Preview**: Instant virtual-EDL playback skips deleted sections smoothly without waiting for video re-encoding, complete with live subtitle overlay and interactive Canvas audio waveform.
-- **🎬 Multi-Format Studio Export**:
-  - **MP4** via FFmpeg with anti-click audio crossfades (`afade`) at every cut point
-  - **Remapped SRT** subtitles aligned precisely to the shortened timeline
-  - **FCPXML 1.10** for **DaVinci Resolve** & **Final Cut Pro** (lossless editing!)
-  - **CMX 3600 EDL** for **Adobe Premiere Pro** & universal NLEs
-  - **Jianying / CapCut Draft JSON** timeline blueprint
-- **🎁 Built-in 3-Second Demo**: Try the complete editing & export workflow immediately without uploading a file.
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/cutscript-launcher.png" alt="CutScript Project Launcher" width="100%" />
+      <p align="center"><sub><b>Project Launcher</b> — Local workspace manager, Whisper model selector & instant demo</sub></p>
+    </td>
+    <td width="50%">
+      <img src="docs/assets/cutscript-export-modal.png" alt="CutScript Multi-Format Export Modal" width="100%" />
+      <p align="center"><sub><b>Multi-Format Export</b> — Anti-click MP4, DaVinci FCPXML, Premiere EDL, CapCut JSON & SRT</sub></p>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 🎙️ Built-in Real AI-Voiced Demo
+
+CutScript ships with a compact, zero-copyright **neural-voiced talking-head demo** (`backend/assets/demo_talking_head.mp4`, synthesized via open-source `edge-tts` `zh-CN-YunxiNeural` + animated 3-slide studio deck) so you can test the full workflow in **3 seconds** without uploading your own video:
+
+- **Raw Recording**: `34.2s` (includes 5 awkward pauses, 2 filler words `就是说 / 呃`, and 2 stumbled NG retakes)
+- **After CutScript Auto Rough-Cut**: `18.6s` (**-45.5% time saved** automatically!)
+- Want to customize or regenerate the demo script? Run:
+  ```bash
+  pip install edge-tts pillow
+  python scripts/generate_demo_asset.py
+  ```
+
+---
+
+## ⚙️ How It Works (Pipeline)
+
+```mermaid
+flowchart LR
+    A["Raw Video / Audio"] --> B["FFmpeg Audio & Waveform"]
+    B --> C["faster-whisper Word Timestamps"]
+    C --> D["3-in-1 Smart Cut Engine"]
+    D --> E["Editorial Script + Virtual-EDL Preview"]
+    E --> F["MP4 + SRT / FCPXML / EDL / CapCut"]
+```
+
+1. **Local Word-Level Transcription**: [`faster-whisper`](https://github.com/SYSTRAN/faster-whisper) + Silero VAD extracts word timestamps with automatic CUDA GPU acceleration (falls back cleanly to CPU `int8`).
+2. **3-in-1 Smart Rough-Cut Engine**:
+   - **Long Silence Removal** with configurable threshold (`0.25s–2.0s`) and breath-preserving **padding** (`0–350ms`).
+   - **EN + ZH Filler Cleanup** (`嗯、啊、呃、就是说、um、uh...`) + custom phrase dictionary.
+   - **NG / Bad-Take Detection** — offline prefix/similarity detector plus optional **Ollama / DeepSeek / OpenAI-compatible LLM** semantic refinement.
+3. **Zero-Render Virtual-EDL Preview**: Clicking any word seeks instantly; toggling playback (`Space`) smoothly skips deleted intervals in real time without waiting for FFmpeg re-encoding.
+4. **Studio Export**: Render anti-click crossfaded **MP4** + remapped **SRT**, or export lossless timelines (**FCPXML 1.10**, **CMX 3600 EDL**, **Jianying/CapCut Draft JSON**) straight into your NLE.
 
 ---
 
@@ -67,14 +101,11 @@ Commercial tools charge **$15–$30/month**, cap monthly hours, and upload your 
 - **Node.js 18+**
 - **FFmpeg** (automatically bundled via `imageio-ffmpeg` if not installed on system `PATH`)
 
-### 1. Clone the repository
+### 1. Clone & Install
 ```bash
 git clone https://github.com/Xiayuxuann/CutScript.git
 cd CutScript
-```
 
-### 2. Install Backend & Frontend Dependencies
-```bash
 # Backend
 cd backend
 pip install -r requirements.txt
@@ -84,56 +115,63 @@ cd ../frontend
 npm install
 ```
 
-### 3. Run CutScript
+### 2. Run CutScript
 
-**Option A — One-click launcher (Windows PowerShell):**
+**Windows PowerShell (one-click):**
 ```powershell
 .\start.ps1
 ```
 
-**Option B — Manual start (Windows / macOS / Linux):**
+**macOS / Linux:**
 ```bash
-# Terminal 1: Start FastAPI backend (port 8000)
-cd backend
-uvicorn app.main:app --reload --port 8000
-
-# Terminal 2: Start React frontend (port 5173)
-cd frontend
-npm run dev
+chmod +x start.sh && ./start.sh
 ```
 
-Open **http://localhost:5173** in your browser — click **"体验内置口播 Demo"** to test immediately, or drop in your own MP4/MOV/MKV recording!
+**Manual (two terminals):**
+```bash
+# Terminal 1: FastAPI backend (port 8000)
+cd backend && uvicorn app.main:app --reload --port 8000
+
+# Terminal 2: React frontend (port 5173)
+cd frontend && npm run dev
+```
+
+Open **http://localhost:5173** and click **"载入内置口播 Demo"** or drag in your own `MP4 / MOV / MKV / WAV / MP3`!
 
 ---
 
-## 🏗️ Architecture
+## 📊 Whisper Model Selection Guide
 
-```text
-CutScript/
-├── backend/
-│   ├── app/
-│   │   ├── main.py                  # FastAPI routes & media streaming
-│   │   ├── config.py                # Paths, filler presets & FFmpeg resolver
-│   │   ├── models.py                # Pydantic timeline & project schemas
-│   │   └── services/
-│   │       ├── media.py             # FFmpeg probing, waveform peaks, anti-click MP4 render
-│   │       ├── transcriber.py       # faster-whisper local ASR with word timestamps
-│   │       ├── analyzer.py          # Silence, filler & NG retake detection engine
-│   │       ├── exporter.py          # MP4, remapped SRT, FCPXML 1.10, EDL, Jianying JSON
-│   │       └── project_store.py     # Local JSON persistence & built-in demo generator
-│   └── tests/
-│       └── test_pipeline.py         # Automated end-to-end tests
-└── frontend/
-    └── src/
-        ├── App.tsx                  # Studio workspace & Undo/Redo state
-        └── components/
-            ├── UploadLanding.tsx    # Drag & drop uploader + Demo launcher
-            ├── SmartCutSidebar.tsx  # Threshold sliders, fillers & optional LLM config
-            ├── TranscriptEditor.tsx # Document-style word/sentence cut editor
-            ├── VideoPlayer.tsx      # Real-time virtual-EDL skip-cut preview
-            ├── WaveformTimeline.tsx # Interactive Canvas waveform scrubber
-            └── ExportModal.tsx      # Multi-format export dialog
-```
+| Model | Disk Size | Approx. VRAM (GPU) | Speed | Recommended Use |
+| :--- | :---: | :---: | :---: | :--- |
+| `tiny` | ~75 MB | ~1 GB | Fastest | Quick CPU testing / English clips |
+| `base` | ~145 MB | ~1 GB | Very Fast | Lightweight daily rough cuts |
+| `small` | ~465 MB | ~2 GB | **Balanced (Default)** | Best speed/accuracy balance for EN & ZH |
+| `medium` | ~1.5 GB | ~5 GB | Moderate | High-accuracy Chinese / mixed-language speech |
+| `large-v3` | ~3.0 GB | ~8 GB | Slower | Broadcast-grade accuracy (RTX GPU recommended) |
+
+---
+
+## ❓ FAQ
+
+<details>
+<summary><b>Do I need to install FFmpeg manually?</b></summary>
+No. CutScript automatically checks your system <code>PATH</code> first and falls back to the bundled binary provided by <code>imageio-ffmpeg</code>.
+</details>
+
+<details>
+<summary><b>How do I use a local LLM (Ollama) for NG retake detection?</b></summary>
+In the left Inspector sidebar, enable <b>LLM Semantic Enhancement</b>, set Base URL to <code>http://localhost:11434/v1</code>, Model to e.g. <code>qwen2.5:7b</code>, leave API Key empty, and click <b>Re-apply Rules</b>.
+</details>
+
+<details>
+<summary><b>How do I import exported timelines into DaVinci Resolve or Premiere Pro?</b></summary>
+<ul>
+  <li><b>DaVinci Resolve</b>: Export <code>.fcpxml</code> → <code>File → Import → Timeline...</code> and point to your original source video.</li>
+  <li><b>Final Cut Pro</b>: Export <code>.fcpxml</code> → <code>File → Import → XML...</code>.</li>
+  <li><b>Adobe Premiere Pro</b>: Export <code>.edl</code> → <code>File → Import</code> and relink the original source footage.</li>
+</ul>
+</details>
 
 ---
 
@@ -141,7 +179,8 @@ CutScript/
 
 - [x] Local `faster-whisper` word-level transcription (CUDA / CPU)
 - [x] Silence + breath padding, EN/ZH filler cleanup, offline & LLM NG-retake detection
-- [x] Document-style interactive editor + zero-render skip-cut preview + Canvas waveform
+- [x] Pro-NLE editorial script editor, cinema reference monitor & timecode ruler waveform
+- [x] Real neural-voiced studio presentation built-in demo (`v0.2.0`)
 - [x] Export to MP4 (anti-click audio fade), remapped SRT, FCPXML 1.10, CMX 3600 EDL, Jianying JSON
 - [ ] Screen-recording static-frame auto-speedup (4x–8x fast-forward during silent builds/waits)
 - [ ] Local studio voice denoising & loudness normalization (`-14 LUFS`)
@@ -152,11 +191,9 @@ CutScript/
 
 ## 🇨🇳 中文文档
 
-查看完整的简体中文说明、安装教程、快捷键与达芬奇/Premiere/剪映导回指南，请阅读 👉 [**README_zh.md**](README_zh.md)。
-
----
+查看完整的简体中文说明、快捷键表、LLM 配置与达芬奇/Premiere/剪映导回教程，请阅读 👉 [**README_zh.md**](README_zh.md)。
 
 ## 🤝 Contributing & License
 
-Contributions, issues, and feature requests are welcome!
+Contributions, issues, and feature requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).
 Licensed under the [MIT License](LICENSE).

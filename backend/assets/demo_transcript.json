@@ -1,0 +1,153 @@
+{
+  "voice": "zh-CN-YunxiNeural",
+  "duration": 34.258,
+  "tokens": [
+    {
+      "id": "t_0",
+      "text": "大家好，",
+      "start": 1.15,
+      "end": 1.633,
+      "sentence_id": 0
+    },
+    {
+      "id": "t_1",
+      "text": "嗯",
+      "start": 1.713,
+      "end": 2.536,
+      "sentence_id": 0
+    },
+    {
+      "id": "t_2",
+      "text": "欢迎来到我的",
+      "start": 2.596,
+      "end": 3.391,
+      "sentence_id": 0
+    },
+    {
+      "id": "t_3",
+      "text": "频道，今天我们",
+      "start": 3.451,
+      "end": 4.834,
+      "sentence_id": 0
+    },
+    {
+      "id": "t_4",
+      "text": "不对重来。",
+      "start": 4.974,
+      "end": 5.525,
+      "sentence_id": 0
+    },
+    {
+      "id": "t_5",
+      "text": "大家好，",
+      "start": 6.975,
+      "end": 7.458,
+      "sentence_id": 1
+    },
+    {
+      "id": "t_6",
+      "text": "欢迎来到我的",
+      "start": 7.498,
+      "end": 8.279,
+      "sentence_id": 1
+    },
+    {
+      "id": "t_7",
+      "text": "频道，今天我们来聊聊",
+      "start": 8.319,
+      "end": 9.951,
+      "sentence_id": 1
+    },
+    {
+      "id": "t_8",
+      "text": "如何用开源工具",
+      "start": 10.001,
+      "end": 11.183,
+      "sentence_id": 1
+    },
+    {
+      "id": "t_9",
+      "text": "十倍提升口播剪辑效率。",
+      "start": 11.223,
+      "end": 13.165,
+      "sentence_id": 1
+    },
+    {
+      "id": "t_10",
+      "text": "其实",
+      "start": 14.515,
+      "end": 15.02,
+      "sentence_id": 2
+    },
+    {
+      "id": "t_11",
+      "text": "就是说",
+      "start": 15.1,
+      "end": 15.744,
+      "sentence_id": 2
+    },
+    {
+      "id": "t_12",
+      "text": "平时录完半小时视频，",
+      "start": 15.804,
+      "end": 17.384,
+      "sentence_id": 2
+    },
+    {
+      "id": "t_13",
+      "text": "呃",
+      "start": 17.484,
+      "end": 18.309,
+      "sentence_id": 2
+    },
+    {
+      "id": "t_14",
+      "text": "光剪停顿和卡壳就要花一小时。",
+      "start": 18.389,
+      "end": 21.13,
+      "sentence_id": 2
+    },
+    {
+      "id": "t_15",
+      "text": "使用 CutScript 可以一键",
+      "start": 22.38,
+      "end": 24.256,
+      "sentence_id": 3
+    },
+    {
+      "id": "t_16",
+      "text": "啊",
+      "start": 24.336,
+      "end": 24.816,
+      "sentence_id": 3
+    },
+    {
+      "id": "t_17",
+      "text": "导出剪映和达芬奇...",
+      "start": 24.896,
+      "end": 26.48,
+      "sentence_id": 3
+    },
+    {
+      "id": "t_18",
+      "text": "使用 CutScript 可以一键",
+      "start": 26.98,
+      "end": 28.833,
+      "sentence_id": 4
+    },
+    {
+      "id": "t_19",
+      "text": "删除废片并直接导出",
+      "start": 28.873,
+      "end": 30.81,
+      "sentence_id": 4
+    },
+    {
+      "id": "t_20",
+      "text": "达芬奇、Premiere 和成片！",
+      "start": 30.85,
+      "end": 33.058,
+      "sentence_id": 4
+    }
+  ]
+}

@@ -21,6 +21,7 @@ data/
 *.wav
 *.mp3
 !docs/assets/*
+!backend/assets/*.mp4
 
 # OS / IDE
 .DS_Store

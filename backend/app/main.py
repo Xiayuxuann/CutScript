@@ -37,7 +37,7 @@ from app.services.transcriber import transcribe_audio
 app = FastAPI(
     title="CutScript API",
     description="Open-source local AI rough-cut video editor backend.",
-    version="0.1.0",
+    version="0.2.0",
 )
 
 app.add_middleware(
